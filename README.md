@@ -144,6 +144,28 @@ The repository is a few packages. `packages/shared` turns a hook event into sess
 
 The rules for those pieces, including the ones the hook is not allowed to break, are in [CLAUDE.md](CLAUDE.md).
 
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+The certificate, once SignPath Foundation issues it, names SignPath Foundation as the publisher of the signed installer. They can revoke that certificate if the project breaks their terms.
+
+Hen Benoish ([HenBeno](https://github.com/HenBeno)) is the maintainer: the person who commits, reviews, and approves each signing request.
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+Agent Tower binds to `127.0.0.1` only. It does not phone home, and it does not download anything after it is installed. Claude Code's own connection to Anthropic is not made by Agent Tower.
+
+The file submitted for signing is the Windows installer, `Agent-Tower-Setup-<version>-win-x64.exe`. Electron and the other libraries inside the package are upstream binaries and are not signed with this project's certificate.
+
+No signed build is published yet. When one is, check it in PowerShell:
+
+```powershell
+Get-AuthenticodeSignature .\Agent-Tower-Setup-0.1.0-win-x64.exe | Format-List Status, SignerCertificate
+```
+
+A build signed by the Foundation shows status `Valid` and a signer of SignPath Foundation.
+
 ## License
 
 Agent Tower is released under the [MIT license](LICENSE).

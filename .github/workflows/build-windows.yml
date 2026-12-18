@@ -1,0 +1,23 @@
+name: Build Windows installer
+
+# Builds the installer on a GitHub-hosted runner. It does not publish a release.
+# Signing is added after SignPath Foundation accepts the project.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agent-Tower-Setup-windows
+          path: release/installers/*.exe
+          if-no-files-found: error
