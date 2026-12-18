@@ -2,47 +2,43 @@
 
 Agent Tower is an always-on-top window for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). It lists every running session, and it lets you allow a command, read a diff, or answer a question without leaving what you are doing.
 
-You do not need Node.js to use it. Download the installer, connect it once, and start Claude Code as usual.
-
-[![release](https://img.shields.io/github/v/release/HenBeno/ClaudeTower?label=release)](https://github.com/HenBeno/ClaudeTower/releases/latest)
-[![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS-blue)](https://github.com/HenBeno/ClaudeTower/releases/latest)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS-blue)](#install)
 
 <p align="center">
   <img src="docs/readme/approvals.png" width="380" alt="Agent Tower asking before a force push, with the file diff on the next card">
 </p>
 
-## Download a release
+## Install
 
-This is the path for using Agent Tower. Nothing here is compiled on your machine.
+There is no published installer yet. A Windows setup file that is not code-signed is blocked by Windows as an unsafe file, so version 0.1.0 is not offered as a download. Until a signed build is published, install by building from source. That path needs Git and Node.js 20 or newer.
 
-**[All releases](https://github.com/HenBeno/ClaudeTower/releases)** · current version **0.1.0**
+```bash
+git clone https://github.com/HenBeno/ClaudeTower.git
+cd ClaudeTower
+npm ci
+npm test
+npm run dist:win    # Windows: release/installers/Agent-Tower-Setup-<version>-win-x64.exe
+npm run dist:mac    # macOS: release/installers/Agent-Tower-<version>-mac-arm64.dmg and -mac-x64.dmg
+```
 
-| Platform | Installer | Notes |
-| --- | --- | --- |
-| Windows 10/11, 64-bit | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) | Per user. No administrator account. |
-| macOS, Apple Silicon and Intel | Not in 0.1.0 | Build the `.dmg` on a Mac. Steps are under [Build it yourself](#build-it-yourself). |
+`npm run dist:mac` runs on a Mac and produces an ad-hoc signed disk image, which is not notarized. `npm run dist:win` can also run on macOS. The first build downloads Electron. Behind a proxy, set `ELECTRON_MIRROR`.
 
-The Windows installer is not code-signed.
-
-- SmartScreen ("Windows protected your PC"): choose **More info**, then **Run anyway**.
-- Smart App Control is stricter. If Windows says an Application Control policy blocked the file, there is no **Run anyway**. An unsigned app cannot be opened while that policy is on.
+Run the installer you just built, then follow [From the installer to a live session](#from-the-installer-to-a-live-session).
 
 ### Install on Windows
 
-1. Download [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) and run it.
-2. Setup installs under your user account and then starts Agent Tower.
-3. On the first launch, choose **Connect** when asked to connect to Claude Code. Leave **Open Agent Tower at login** checked if you want the window ready after a restart.
+1. Run `Agent-Tower-Setup-<version>-win-x64.exe`. It installs for your user only, so no administrator account is needed, and then it starts Agent Tower.
+2. On the first launch, choose **Connect**. Leave **Open Agent Tower at login** checked if you want the window ready after a restart.
+
+An unsigned file still trips Windows. SmartScreen ("Windows protected your PC") can be passed with **More info**, then **Run anyway**. Smart App Control is stricter: if it reports that an Application Control policy blocked the file, there is no **Run anyway**, and the file will not open while that policy is on.
 
 ### Install on macOS
-
-When a `.dmg` is attached to a release:
 
 1. Open `Agent-Tower-<version>-mac-arm64.dmg` on Apple Silicon, or `…-mac-x64.dmg` on Intel.
 2. Drag **Agent Tower** into **Applications**, then open it from Applications. Opening it from the disk image will not stick.
 3. The app is not notarized. The first open is blocked until you right-click the app, choose **Open**, then **Open** again. The same approval lives under System Settings → Privacy & Security → **Open Anyway**.
 4. Choose **Connect**.
-
-Until that disk image is published, use [Build it yourself](#build-it-yourself) on a Mac.
 
 ## What the window does
 
@@ -109,36 +105,16 @@ A random token in `~/.agent-tower/token` is sent with each request. The collecto
 
 What is stored is small: a title of at most 60 characters, a short description of the action, task counts, and daily totals. The prompt itself is not stored. An edit preview is held in memory so you can read it, and it is not written to the session file. Token totals are read from Claude Code's own transcript on disk. The dollar amount is an estimate at Anthropic's list prices. A subscription bills differently, and an unknown model shows tokens only.
 
-## Build it yourself
+## Work on the code
 
-Build when you want to work on the code, or when you are on a Mac and the release has no disk image yet.
-
-Requirements: Git, Node.js 20 or newer, and a clone of this repository. The installers are produced on the machine that matches them: `dist:win` on Windows, `dist:mac` on macOS.
-
-```bash
-git clone https://github.com/HenBeno/ClaudeTower.git
-cd ClaudeTower
-npm ci
-npm test
-```
-
-Run the window against the local collector while you develop:
+Run the window against the local collector without packaging an installer:
 
 ```bash
 npm run collector   # in one terminal
 npm run widget      # in another
 ```
 
-Build an installer:
-
-```bash
-npm run dist:win    # release/installers/Agent-Tower-Setup-<version>-win-x64.exe
-npm run dist:mac    # release/installers/Agent-Tower-<version>-mac-arm64.dmg and -mac-x64.dmg
-```
-
-`npm run dist:mac` needs a Mac. It produces an ad-hoc signed disk image, not a notarized one. `npm run dist:win` can also be run on macOS. The first build downloads Electron. Behind a proxy, set `ELECTRON_MIRROR`.
-
-Then install the file you just built, and follow [From the installer to a live session](#from-the-installer-to-a-live-session). Connecting from a source checkout uses the same hooks. The difference is that Claude Code launches the hook with your Node binary instead of the installed app.
+Connecting from a source checkout uses the same hooks as the installed app. The difference is that Claude Code launches the hook with your Node binary instead of the app.
 
 ### VS Code extension
 
@@ -170,4 +146,4 @@ The rules for those pieces, including the ones the hook is not allowed to break,
 
 ## License
 
-This repository does not include an open-source license. All rights reserved.
+Agent Tower is released under the [MIT license](LICENSE).

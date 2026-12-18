@@ -2,6 +2,7 @@
   "name": "agent-tower",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Always-on-top widget showing running Claude Code sessions (macOS and Windows)",
   "workspaces": [
     "packages/*"

@@ -1,1 +1,1 @@
-{"name":"@agent-tower/widget","version":"0.1.0","private":true,"description":"Web UI (served at /ui) and Electron shell","devDependencies":{"electron":"^38.8.6"}}
+{"name":"@agent-tower/widget","version":"0.1.0","private":true,"license":"MIT","description":"Web UI (served at /ui) and Electron shell","devDependencies":{"electron":"^38.8.6"}}
