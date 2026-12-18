@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Agent Tower — frame</title>
+  <link rel="stylesheet" href="/ui/style.css">
+  <link rel="stylesheet" href="/demo/film.css">
+  <script>
+    // One frozen clock so every captured frame shows the same times.
+    const FIXED = new Date(2026, 11, 18, 15, 0, 0).getTime();
+    Date.now = () => FIXED;
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+  <svg id="cursor" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <path d="M5 3l14 8.2-6.2 1.2L11.2 19z" fill="#fff" stroke="#0E1116" stroke-width="1.4" stroke-linejoin="round"/>
+  </svg>
+  <script type="module" src="/demo/film.js"></script>
+</body>
+</html>

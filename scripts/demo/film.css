@@ -1,0 +1,12 @@
+html, body { margin: 0; background: #090c11; overflow: hidden; }
+body { width: 416px; box-sizing: border-box; padding: 18px; }
+body.clip { height: 776px; }
+body.full { height: auto; overflow: visible; }
+#stage { width: 380px; }
+body.clip #stage { height: 740px; }
+body.full #stage { height: auto; }
+#stage .widget { width: 380px; border-radius: 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+body.clip #stage .widget { height: 740px; overflow: hidden; }
+#cursor { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; display: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+#cursor.on { display: block; }
+#cursor.press { transform: scale(0.92); }

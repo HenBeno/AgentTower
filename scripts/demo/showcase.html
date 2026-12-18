@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Tower — demo</title>
+  <link rel="stylesheet" href="/ui/style.css">
+  <link rel="stylesheet" href="/demo/showcase.css">
+</head>
+<body>
+  <div class="top">
+    <p>Mock sessions for screenshots. Allow, Deny, and answers stay in this page.</p>
+    <button type="button" id="reset">Reset mock</button>
+  </div>
+  <div class="grid">
+    <figure class="panel">
+      <figcaption>Approve, review a diff, or answer a question</figcaption>
+      <div id="approvals"></div>
+    </figure>
+    <figure class="panel">
+      <figcaption>Live sessions, cost, and a reply</figcaption>
+      <div id="live"></div>
+    </figure>
+    <figure class="panel">
+      <figcaption>Open a session: tasks, command, activity</figcaption>
+      <div id="detail"></div>
+    </figure>
+    <figure class="panel">
+      <figcaption>What today cost, and what you allowed</figcaption>
+      <div id="daily"></div>
+    </figure>
+  </div>
+  <script type="module" src="/demo/showcase.js"></script>
+</body>
+</html>
