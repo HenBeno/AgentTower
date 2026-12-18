@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Tower – מדריך מצולם</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#9aa3b2; --lime:#b8f35a; --red:#ff6b6b; --amber:#f5b942; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 -apple-system, "Segoe UI", Arial, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 34px; margin: 0 0 6px; }
+  h2 { font-size: 24px; margin: 0 0 12px; display:flex; gap:10px; align-items:center; }
+  h2 .n { background:var(--lime); color:#111; border-radius:50%; width:32px; height:32px; display:inline-grid; place-items:center; font-size:16px; flex:none; }
+  h3 { font-size: 18px; margin: 18px 0 6px; }
+  p, li { color: var(--text); }
+  .dim { color: var(--dim); }
+  .lead { color: var(--dim); font-size: 18px; margin: 0 0 28px; }
+  nav { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-bottom:36px; columns: 2; }
+  nav a { color: var(--text); text-decoration:none; display:block; padding:2px 0; }
+  nav a:hover { color: var(--lime); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:24px; margin: 0 0 28px; }
+  .row { display:grid; grid-template-columns: 360px 1fr; gap: 28px; align-items:start; }
+  .row.wide { grid-template-columns: 1fr; }
+  figure { margin:0; }
+  figure img { width:100%; border-radius:10px; border:1px solid var(--line); display:block; background:#000; }
+  figcaption { color:var(--dim); font-size:14px; margin-top:6px; text-align:center; }
+  .narrow img { width:auto; max-width:100%; margin:0 auto; }
+  ol.steps { padding-inline-start: 22px; }
+  ol.steps li { margin-bottom: 8px; }
+  code, kbd { background:#0b0d11; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; direction: ltr; unicode-bidi: isolate; }
+  kbd { border-bottom-width: 2px; }
+  .callout { border-inline-start: 4px solid var(--amber); background:#1d1a12; padding:10px 14px; border-radius:8px; margin:14px 0; }
+  .callout.ok { border-color: var(--lime); background:#151c10; }
+  .callout.bad { border-color: var(--red); background:#211414; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .box { background:#0b0d11; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .box h3 { margin-top:0; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  td, th { border-bottom:1px solid var(--line); padding:8px 6px; text-align:start; vertical-align:top; }
+  th { color: var(--dim); font-weight: 600; }
+  .modes { display:grid; grid-template-columns: 140px 1fr; gap: 24px; align-items:start; }
+  @media (max-width: 760px) { .row, .two, .modes { grid-template-columns: 1fr; } nav { columns:1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Agent Tower – מדריך מצולם</h1>
+<p class="lead">חלון קטן שתמיד נשאר מעל כל החלונות ומראה את כל הסשנים של Claude Code שרצים אצלך: מי עובד, מי מחכה לך, ומה כל אחד סיים. כל התמונות כאן צולמו מהאפליקציה האמיתית, עם נתוני דוגמה.</p>
+
+<nav>
+  <a href="#install">1. התקנה</a>
+  <a href="#board">2. הלוח במבט ראשון</a>
+  <a href="#approve">3. אישור פקודות</a>
+  <a href="#diff">4. תצוגת שינוי בקובץ</a>
+  <a href="#finished">5. מה הסשן סיים</a>
+  <a href="#detail">6. פרטי סשן</a>
+  <a href="#daily">7. סיכום יומי ועלות</a>
+  <a href="#modes">8. גדלי חלון</a>
+  <a href="#terminal">9. פקודות טרמינל באפליקציית Claude</a>
+  <a href="#privacy">10. פרטיות</a>
+  <a href="#trouble">11. כשמשהו לא עובד</a>
+</nav>
+
+<section id="install">
+  <h2><span class="n">1</span>התקנה (פעם אחת, כ-2 דקות)</h2>
+  <div class="two">
+    <div class="box">
+      <h3>Mac</h3>
+      <ol class="steps">
+        <li>בוחרים את ה-DMG לפי המעבד: <code>mac-arm64</code> ל-M1/M2/M3/M4, <code>mac-x64</code> לאינטל. (תפריט Apple > About This Mac).</li>
+        <li>פותחים את ה-<code>.dmg</code> וגוררים את <b>Agent Tower</b> לתיקיית <b>Applications</b>.</li>
+        <li>בפתיחה הראשונה macOS יגיד שהמפתח לא מזוהה. פותחים <b>System Settings > Privacy &amp; Security</b>, גוללים למטה ולוחצים <b>Open Anyway</b>.
+          <div class="dim">חלופה בטרמינל: <code>xattr -cr "/Applications/Agent Tower.app"</code></div></li>
+        <li>לוחצים <b>Connect</b> בחלון שנפתח.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h3>Windows</h3>
+      <ol class="steps">
+        <li>מריצים את <code>Agent-Tower-Setup-0.1.0-win-x64.exe</code>. לא צריך הרשאות מנהל.</li>
+        <li>אם מופיע <b>Windows protected your PC</b>: לוחצים <b>More info</b> ואז <b>Run anyway</b>.</li>
+        <li>לוחצים <b>Connect</b> בחלון שנפתח.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="callout ok"><b>זהו.</b> לא צריך Node, לא צריך טרמינל. <b>Connect</b> מוסיף hooks לקובץ <code>~/.claude/settings.json</code> (עם גיבוי, ובלי לגעת ב-hooks שכבר יש לך), והאפליקציה עולה מעכשיו אוטומטית עם המחשב.</div>
+  <div class="callout">סשנים של Claude Code <b>שכבר היו פתוחים</b> לפני ה-Connect לא יופיעו. סשן חדש, או הודעה חדשה בסשן קיים אחרי הפעלה מחדש שלו, יופיעו מיד.</div>
+</section>
+
+<section id="board">
+  <h2><span class="n">2</span>הלוח במבט ראשון</h2>
+  <div class="row">
+    <figure><img src="{{board}}" alt="הלוח המלא"><figcaption>הלוח עם 6 סשנים, 4 מהם מחכים לך</figcaption></figure>
+    <div>
+      <h3>בכותרת</h3>
+      <ul>
+        <li><b>6</b>: כמה סשנים פעילים.</li>
+        <li><b>4 waiting</b> (ירוק-ליים): כמה מחכים לתשובה שלך. זה המספר שהכי חשוב לשים לב אליו.</li>
+        <li><b>$0.59</b>: הערכת העלות של היום. לחיצה עליו פותחת את הסיכום היומי (סעיף 7).</li>
+        <li>פעמון: השתקת צליל. שני הכפתורים בצד: מצב פס צר ומזעור (סעיף 8).</li>
+      </ul>
+      <h3>בכרטיסים</h3>
+      <ul>
+        <li><b>כרטיסים בליים</b> מחכים לך, והם תמיד למעלה: בקשת הרשאה, שאלה, או סשן שעצר.</li>
+        <li>כל כרטיס מראה שם פרויקט, כותרת קצרה של המשימה, ומה הוא עושה עכשיו (למשל <code>npm test</code>).</li>
+        <li>פס התקדמות מופיע <b>רק</b> כש-Claude כתב רשימת משימות. אין רשימה, אין פס. שום אחוז לא מומצא.</li>
+        <li>לחיצה על כרטיס פותחת את פרטי הסשן (סעיף 6). כפתור החץ בכרטיס קופץ לחלון של הסשן (טרמינל, VS Code או אפליקציית Claude), וה-✕ מסתיר אותו מהרשימה בלי לעצור אותו.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="approve">
+  <h2><span class="n">3</span>אישור פקודות מתוך הלוח</h2>
+  <div class="row">
+    <figure><img src="{{danger}}" alt="כרטיס פקודה מסוכנת"><figcaption>דוגמה אמיתית: <code>git push --force</code> מסומן כמסוכן</figcaption></figure>
+    <div>
+      <p>כש-Claude מבקש הרשאה, הבקשה מופיעה גם בלוח. אפשר לאשר מכאן בלי לחפש את החלון.</p>
+      <table>
+        <tr><th>פעולה</th><th>איך</th></tr>
+        <tr><td>אישור</td><td>כפתור <b>Allow</b>, או המקש <kbd>Y</kbd></td></tr>
+        <tr><td>דחייה</td><td>כפתור <b>Deny</b>, או המקש <kbd>N</kbd></td></tr>
+        <tr><td>שאלה של Claude</td><td>בוחרים תשובה ולוחצים <b>Send answer</b>, או <b>Skip</b></td></tr>
+      </table>
+      <p class="dim">המקשים <kbd>Y</kbd>/<kbd>N</kbd> פועלים על הבקשה העליונה ברשימה (הרמז מופיע על הכפתורים שלה).</p>
+      <div class="callout bad">פקודות מסוכנות (<code>push --force</code>, <code>rm -rf</code>, <code>reset --hard</code> וכו') מקבלות כפתור אדום ואזהרה, וצריך ללחוץ <b>פעמיים</b> כדי לאשר: אחרי הלחיצה הראשונה הכפתור הופך ל-<b>Click again to confirm</b>.</div>
+      <p class="dim">הלוח מחכה לך עד 60 שניות. אם לא ענית, השאלה הרגילה מופיעה בחלון של Claude כרגיל. שום דבר לא נתקע.</p>
+    </div>
+  </div>
+</section>
+
+<section id="diff">
+  <h2><span class="n">4</span>תצוגת שינוי בקובץ לפני שמאשרים</h2>
+  <div class="row">
+    <figure><img src="{{diff}}" alt="כרטיס עריכת קובץ"><figcaption>Claude רוצה לערוך את <code>retry.ts</code>: 3 שורות נוספו, 3 נמחקו</figcaption></figure>
+    <div>
+      <p>כשהבקשה היא עריכה או כתיבה של קובץ, רואים בדיוק מה ישתנה:</p>
+      <ul>
+        <li><span style="color:var(--lime)">ירוק</span>: שורות שנוספות. <span style="color:var(--red)">אדום</span>: שורות שנמחקות. אפור: הקשר מסביב.</li>
+        <li>בכותרת: שם הקובץ וכמה שורות נוספו ונמחקו.</li>
+        <li>שינוי ארוך מקופל. <b>Show the whole change</b> פותח את כולו.</li>
+      </ul>
+      <p>הכפתור משתנה ל-<b>Allow edit</b>, כדי שיהיה ברור על מה אתה מאשר.</p>
+    </div>
+  </div>
+</section>
+
+<section id="finished">
+  <h2><span class="n">5</span>מה הסשן סיים</h2>
+  <div class="row">
+    <figure><img src="{{finished}}" alt="כרטיסים של סשנים שסיימו"><figcaption>שני סשנים שסיימו, עם התשובה האחרונה ושורת נתונים</figcaption></figure>
+    <div>
+      <p>כשסשן עוצר, הכרטיס מראה את תחילת <b>התשובה האחרונה</b> של Claude, כדי שתדע אם צריך לחזור אליו בלי לפתוח את החלון.</p>
+      <p>מתחת יש שורת נתונים. בדוגמה העליונה:</p>
+      <table>
+        <tr><td><b>42m</b></td><td>כמה זמן הסשן רץ</td></tr>
+        <tr><td><b>2 approved</b></td><td>כמה בקשות אישרת</td></tr>
+        <tr><td><b>1 denied</b></td><td>כמה דחית</td></tr>
+        <tr><td><b>1.0M tok ~$0.59</b></td><td>טוקנים והערכת עלות</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="detail">
+  <h2><span class="n">6</span>פרטי סשן</h2>
+  <div class="row">
+    <figure><img src="{{detail}}" alt="מסך פרטי סשן"><figcaption>לחיצה על כרטיס פותחת את המסך הזה</figcaption></figure>
+    <div>
+      <ul>
+        <li><b>Last reply</b>: התשובה האחרונה של Claude (עד 200 תווים).</li>
+        <li>שורת הנתונים: זמן, אישורים, דחיות, טוקנים ועלות.</li>
+        <li><b>Tasks</b>: רשימת המשימות של Claude עם הסטטוס של כל אחת.</li>
+        <li><b>Last command</b>: הפקודה האחרונה שהורצה.</li>
+        <li><b>Recent activity</b>: יומן קצר של מה שקרה בסשן, עם שעה לכל שורה.</li>
+      </ul>
+      <p><b>Back to all sessions</b> מחזיר ללוח. <b>Jump to…</b> בתחתית קופץ לחלון של הסשן.</p>
+    </div>
+  </div>
+</section>
+
+<section id="daily">
+  <h2><span class="n">7</span>סיכום יומי ועלות</h2>
+  <div class="row">
+    <figure><img src="{{daily}}" alt="סיכום יומי"><figcaption>לוחצים על הסכום בכותרת. אפשר לעבור בין Today ל-Week</figcaption></figure>
+    <div>
+      <table>
+        <tr><td><b>Sessions</b></td><td>כמה סשנים התחילו</td></tr>
+        <tr><td><b>Claude waited for you</b></td><td>כמה זמן בסך הכל Claude חיכה לתשובה שלך</td></tr>
+        <tr><td><b>Approved / Denied</b></td><td>כמה אישרת וכמה דחית</td></tr>
+        <tr><td><b>Tokens</b></td><td>סך הטוקנים והערכת העלות</td></tr>
+        <tr><td><b>Most approved commands</b></td><td>הפקודות שאישרת הכי הרבה, למשל <code>npm test</code>. מועמדות טובות להוספה לרשימת ה-allow שלך</td></tr>
+        <tr><td><b>Approvals this week</b></td><td>אישורים לפי יום</td></tr>
+      </table>
+      <div class="callout">העלות היא <b>הערכה</b> לפי מחירון ה-API הרשמי. במנוי (Pro / Max / Team) החיוב בפועל שונה. אם המודל לא מוכר, מוצגים רק טוקנים, בלי סכום.</div>
+      <p class="dim">הנתונים נשמרים מקומית ב-<code>~/.agent-tower/stats.json</code>, 30 יום אחורה.</p>
+    </div>
+  </div>
+</section>
+
+<section id="modes">
+  <h2><span class="n">8</span>גדלי חלון</h2>
+  <div class="modes">
+    <figure class="narrow"><img src="{{strip}}" alt="מצב פס צר" style="width:64px"><figcaption>פס צר</figcaption></figure>
+    <div>
+      <h3>פס צר (Strip)</h3>
+      <p>כפתור הסרגל הצדדי בכותרת. נשאר רק טור של אווטארים בצד המסך, בצבע הסטטוס של כל סשן. ליים = מחכה לך. לחיצה מחזירה לגודל מלא.</p>
+      <h3>מזעור (−)</h3>
+      <figure><img src="{{mini}}" alt="מצב מזעור" style="max-width:300px"><figcaption>פס של 300×40: כמה סשנים, כמה מחכים</figcaption></figure>
+      <p>הריבוע בצד מחזיר לגודל מלא.</p>
+      <h3>סגירה</h3>
+      <p>סגירת החלון רק מסתירה אותו. האפליקציה ממשיכה לרוץ ברקע. להחזיר: האייקון בשורת התפריטים (Mac) או במגש המערכת (Windows).</p>
+    </div>
+  </div>
+</section>
+
+<section id="terminal">
+  <h2><span class="n">9</span>פקודות טרמינל באפליקציית Claude</h2>
+  <p>באפליקציית Claude לשולחן העבודה, פקודות שרצות בלשונית הטרמינל שלה מאושרות <b>בכרטיס של האפליקציה עצמה</b>. אישור מהלוח לא מגיע לכרטיס הזה, ולכן הלוח לא מציג אותן לאישור ופשוט משאיר את ההחלטה לאפליקציה. בכל השאר (Claude Code בטרמינל, VS Code, אפליקציה) האישור מהלוח עובד.</p>
+</section>
+
+<section id="privacy">
+  <h2><span class="n">10</span>פרטיות</h2>
+  <ul>
+    <li>הכל רץ <b>על המחשב שלך בלבד</b>: שירות מקומי בכתובת <code>127.0.0.1</code>, עם מפתח אקראי בקובץ שרק אתה יכול לקרוא.</li>
+    <li>לא נשמרים prompts מלאים. רק כותרת קצרה (עד 60 תווים) ותיאור הפעולה.</li>
+    <li>טקסט של עריכת קובץ (לתצוגת השינוי, סעיף 4) נשלח לשירות המקומי, מקוצר, ונשמר בזיכרון בלבד עד שהבקשה נסגרת.</li>
+    <li>שום דבר לא יוצא מהמחשב.</li>
+  </ul>
+</section>
+
+<section id="trouble">
+  <h2><span class="n">11</span>כשמשהו לא עובד</h2>
+  <table>
+    <tr><th>מה רואים</th><th>מה עושים</th></tr>
+    <tr><td>הלוח ריק</td><td>הסשנים נפתחו לפני ה-Connect. פותחים סשן חדש של Claude Code.</td></tr>
+    <tr><td>Mac: "cannot be opened" / "damaged"</td><td>Privacy &amp; Security > Open Anyway, או <code>xattr -cr "/Applications/Agent Tower.app"</code></td></tr>
+    <tr><td>Windows: SmartScreen</td><td>More info > Run anyway</td></tr>
+    <tr><td>אישרתי בלוח ו-Claude עדיין שואל</td><td>עברו יותר מ-60 שניות, או שזו פקודת טרמינל באפליקציית Claude (סעיף 9). עונים בחלון של Claude.</td></tr>
+    <tr><td>אין סכום עלות</td><td>המודל לא במחירון, או שעוד לא נקראו נתונים. הטוקנים עדיין מוצגים.</td></tr>
+    <tr><td>רוצים להסיר</td><td>בתפריט האייקון: <b>Disconnect</b>. זה מחזיר את <code>settings.json</code> בדיוק למצב הקודם. אחר כך מוחקים את האפליקציה.</td></tr>
+  </table>
+</section>
+
+</div>
+</body>
+</html>
