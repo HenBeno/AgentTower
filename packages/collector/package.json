@@ -1,0 +1,12 @@
+{
+  "name": "@agent-tower/collector",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "dependencies": {
+    "@agent-tower/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "@agent-tower/runner": "0.1.0"
+  }
+}

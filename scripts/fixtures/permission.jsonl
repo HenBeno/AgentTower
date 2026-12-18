@@ -1,0 +1,2 @@
+{"session_id":"bbbb-2222","cwd":"/Users/me/projects/shop","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"npx hyperframes render . -o out.mp4","description":"render"}}
+{"session_id":"bbbb-2222","cwd":"/Users/me/projects/shop","hook_event_name":"Notification","notification_type":"permission_prompt","message":"Claude needs your permission to use Bash"}
