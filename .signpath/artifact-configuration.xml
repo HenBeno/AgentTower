@@ -1,0 +1,11 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <!-- upload-artifact packs the installer into a zip. ProductVersion on this exe is 0.1.0, not 0.1.0.0. -->
+  <zip-file>
+    <pe-file path="Agent-Tower-Setup-0.1.0-win-x64.exe" product-name="Agent Tower" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

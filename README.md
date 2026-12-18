@@ -11,7 +11,14 @@ Agent Tower is an always-on-top window for [Claude Code](https://docs.anthropic.
 
 ## Install
 
-There is no published installer yet. A Windows setup file that is not code-signed is blocked by Windows as an unsafe file, so version 0.1.0 is not offered as a download. Until a signed build is published, install by building from source. That path needs Git and Node.js 20 or newer.
+Download a build, or build it from source. The Windows file in [release 0.1.0](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.0) is not code-signed yet. The [Code signing policy](#code-signing-policy) describes how a signed build will be produced. Until that signature exists, Windows may block the file.
+
+| Platform | Download |
+| --- | --- |
+| Windows 10/11, 64-bit | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
+| macOS, Apple Silicon and Intel | Not in this release. Build the disk image on a Mac with the commands below. |
+
+To build from source you need Git and Node.js 20 or newer:
 
 ```bash
 git clone https://github.com/HenBeno/ClaudeTower.git
@@ -24,7 +31,7 @@ npm run dist:mac    # macOS: release/installers/Agent-Tower-<version>-mac-arm64.
 
 `npm run dist:mac` runs on a Mac and produces an ad-hoc signed disk image, which is not notarized. `npm run dist:win` can also run on macOS. The first build downloads Electron. Behind a proxy, set `ELECTRON_MIRROR`.
 
-Run the installer you just built, then follow [From the installer to a live session](#from-the-installer-to-a-live-session).
+Run the installer, then follow [From the installer to a live session](#from-the-installer-to-a-live-session).
 
 ### Install on Windows
 
@@ -156,7 +163,7 @@ This program will not transfer any information to other networked systems unless
 
 Agent Tower binds to `127.0.0.1` only. It does not phone home, and it does not download anything after it is installed. Claude Code's own connection to Anthropic is not made by Agent Tower.
 
-The file submitted for signing is the Windows installer, `Agent-Tower-Setup-<version>-win-x64.exe`. Electron and the other libraries inside the package are upstream binaries and are not signed with this project's certificate.
+The file submitted for signing is the Windows installer, `Agent-Tower-Setup-<version>-win-x64.exe`. Its product name is `Agent Tower` and its product version is the release version, `0.1.0` for this release. Electron and the other libraries inside the package are upstream open-source binaries and are not signed with this project's certificate. The optional session runner depends on Anthropic's Agent SDK, which is not an open-source license and is not included in the installer. Starting a session with that SDK, from a source checkout where it is installed, contacts Anthropic because the user asked to start the session.
 
 No signed build is published yet. When one is, check it in PowerShell:
 
