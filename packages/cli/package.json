@@ -1,0 +1,1 @@
+{ "name": "@agent-tower/cli", "version": "0.1.0", "private": true, "main": "dist/index.js", "bin": { "agent-tower": "dist/index.js" } }
