@@ -9,6 +9,8 @@ module.exports = {
   productName: 'Agent Tower',
   electronVersion,
   directories: { app: '.stage/app', output: 'release/installers', buildResources: 'build' },
+  // Releases are published with the GitHub CLI. In CI, electron-builder otherwise tries to publish and fails without GH_TOKEN.
+  publish: null,
   // Unpacked on purpose: Claude Code runs the hook scripts by absolute path with the app binary as node.
   asar: false,
   npmRebuild: false,
