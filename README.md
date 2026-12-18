@@ -153,25 +153,13 @@ The rules for those pieces, including the ones the hook is not allowed to break,
 
 ## Code signing policy
 
-Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+The Windows installer is not code-signed yet. We applied to the SignPath Foundation program and will reapply once the project has broader public adoption. Until a signed build exists, download the installer only from the official release page and expect a SmartScreen prompt.
 
-The certificate, once SignPath Foundation issues it, names SignPath Foundation as the publisher of the signed installer. They can revoke that certificate if the project breaks their terms.
-
-Hen Benoish ([HenBeno](https://github.com/HenBeno)) is the maintainer: the person who commits, reviews, and approves each signing request.
+Hen Benoish ([HenBeno](https://github.com/HenBeno)) is the maintainer: the person who commits, reviews, and approves each release.
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 Agent Tower binds to `127.0.0.1` only. It does not phone home, and it does not download anything after it is installed. Claude Code's own connection to Anthropic is not made by Agent Tower.
-
-The file submitted for signing is the Windows installer, `Agent-Tower-Setup-<version>-win-x64.exe`. Its product name is `Agent Tower` and its product version is the release version, `0.1.0` for this release. Electron and the other libraries inside the package are upstream open-source binaries and are not signed with this project's certificate. The optional session runner depends on Anthropic's Agent SDK, which is not an open-source license and is not included in the installer. Starting a session with that SDK, from a source checkout where it is installed, contacts Anthropic because the user asked to start the session.
-
-No signed build is published yet. When one is, check it in PowerShell:
-
-```powershell
-Get-AuthenticodeSignature .\Agent-Tower-Setup-0.1.0-win-x64.exe | Format-List Status, SignerCertificate
-```
-
-A build signed by the Foundation shows status `Valid` and a signer of SignPath Foundation.
 
 ## License
 
