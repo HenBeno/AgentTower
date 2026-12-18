@@ -1,0 +1,25 @@
+# Installed dependencies and tsc output. Rebuild with npm install && npm run build.
+node_modules/
+dist/
+*.tsbuildinfo
+
+# electron-builder staging and the dmg/exe it writes. See electron-builder.config.js.
+.stage/
+release/
+
+# VS Code extension archive produced by scripts/build-vsix.js.
+*.vsix
+
+# Local secrets, logs, and test coverage.
+.env
+.env.*
+*.log
+coverage/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Private planning notes. They stay on this machine and are not part of the project.
+docs/PLAN.md

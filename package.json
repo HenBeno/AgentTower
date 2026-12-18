@@ -1,0 +1,29 @@
+{
+  "name": "agent-tower",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Always-on-top widget showing running Claude Code sessions (macOS and Windows)",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "tsc -b && node --test --test-concurrency=1 packages/*/dist/*.test.js",
+    "collector": "node packages/collector/dist/index.js",
+    "replay": "node scripts/replay.js",
+    "widget": "node scripts/widget.js",
+    "vsix": "npm run build && node scripts/build-vsix.js",
+    "stage": "npm run build && node scripts/stage-app.js",
+    "dist:mac": "npm run stage && electron-builder --mac --config electron-builder.config.js",
+    "dist:win": "npm run stage && electron-builder --win --config electron-builder.config.js",
+    "dist": "npm run stage && electron-builder --mac --win --config electron-builder.config.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2"
+  }
+}

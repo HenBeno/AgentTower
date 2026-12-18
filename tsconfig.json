@@ -1,0 +1,23 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/hook"
+    },
+    {
+      "path": "packages/collector"
+    },
+    {
+      "path": "packages/cli"
+    },
+    {
+      "path": "packages/vscode"
+    },
+    {
+      "path": "packages/runner"
+    }
+  ]
+}
