@@ -1,0 +1,22 @@
+{
+  "name": "agent-tower-vscode",
+  "displayName": "Agent Tower",
+  "description": "Lets the Agent Tower widget jump to the right VS Code window and terminal.",
+  "version": "0.1.0",
+  "publisher": "agent-tower",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Agent Tower",
+      "properties": {
+        "agentTower.port": { "type": "number", "default": 47821, "description": "Port of the local Agent Tower collector (127.0.0.1)." },
+        "agentTower.home": { "type": "string", "default": "", "description": "Override for ~/.agent-tower (where the access token lives)." }
+      }
+    }
+  }
+}
