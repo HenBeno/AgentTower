@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DEFAULT_SIZE, initialBounds, save, usableFullBounds } = require('./window-state');
-const { OPACITY_CHOICES, loadPrefs, savePrefs } = require('./prefs');
+const { LANGUAGE_CHOICES, OPACITY_CHOICES, loadPrefs, savePrefs } = require('./prefs');
 const setup = require('./setup');
 
 const IS_MAC = process.platform === 'darwin';
@@ -92,7 +92,7 @@ function createWindow() {
 
   const origin = `http://127.0.0.1:${port}`;
   // The token goes to the page only after ensureCollector proved this listener is ours.
-  win.loadURL(collectorReady ? `${origin}/ui#token=${readToken()}` : `${origin}/ui`);
+  win.loadURL(uiUrl());
   win.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(`${origin}/ui`)) event.preventDefault();
   });
@@ -160,6 +160,22 @@ function setPrefs(next) {
   win.setOpacity(prefs.opacity);
 }
 
+/** The page URL, carrying the manual language choice (if any) for i18n.js to read. */
+function uiUrl() {
+  const origin = `http://127.0.0.1:${port}`;
+  const lang = prefs.language === 'auto' ? '' : `?lang=${prefs.language}`;
+  return collectorReady ? `${origin}/ui${lang}#token=${readToken()}` : `${origin}/ui${lang}`;
+}
+
+const LANGUAGE_LABELS = { auto: 'Automatic (system)', he: 'עברית', en: 'English' };
+
+/** Save the language choice and reload the page so it re-renders in that language. */
+function setLanguage(language) {
+  if (!LANGUAGE_CHOICES.includes(language) || language === prefs.language) return;
+  setPrefs({ language });
+  win.loadURL(uiUrl());
+}
+
 function toggleWindow() {
   if (win.isVisible()) win.hide();
   else win.showInactive();
@@ -188,6 +204,13 @@ function createTray() {
       Menu.buildFromTemplate([
         { label: win.isVisible() ? 'Hide widget' : 'Show widget', click: () => { toggleWindow(); rebuild(); } },
         { label: 'Hide when idle', type: 'checkbox', checked: prefs.autoHide, click: (item) => { setPrefs({ autoHide: item.checked }); applyIdleHide(); rebuild(); } },
+        {
+          label: 'Language / שפה',
+          submenu: LANGUAGE_CHOICES.map((value) => ({
+            label: LANGUAGE_LABELS[value], type: 'radio', checked: prefs.language === value,
+            click: () => { setLanguage(value); rebuild(); },
+          })),
+        },
         {
           label: 'Opacity',
           submenu: OPACITY_CHOICES.map((value) => ({

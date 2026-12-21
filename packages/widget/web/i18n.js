@@ -8,7 +8,12 @@ function languageTags() {
   return list;
 }
 
-const HEBREW = languageTags().some((tag) => /^(he|iw)\b/i.test(tag));
+// A manual choice in the tray menu arrives as ?lang=he|en and wins over the system
+// languages; 'auto' (or no parameter) keeps the system-based detection above. This
+// only picks the interface strings: content from Claude (questions, options, replies)
+// is rendered as written with dir="auto", so Hebrew stays Hebrew in an English UI.
+const chosen = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
+const HEBREW = chosen === 'he' || (chosen !== 'en' && languageTags().some((tag) => /^(he|iw)\b/i.test(tag)));
 
 export const locale = HEBREW ? 'he' : 'en';
 
