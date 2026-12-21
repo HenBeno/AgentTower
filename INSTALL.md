@@ -21,7 +21,7 @@ Agent Tower is a small always-on-top window that shows every running Claude Code
 ## After installing
 
 - Sessions you start **from now on** appear in the widget. Restart any session that was already open.
-- The lighthouse icon is in the menu bar (macOS) or the taskbar tray (Windows). Use it to show or hide the widget, turn on **Hide when idle**, change the opacity, and connect or disconnect Claude Code.
+- The lighthouse icon is in the menu bar (macOS) or the taskbar tray (Windows). Use it to show or hide the widget, turn on **Hide when idle**, change the interface language (**Language / שפה**: Automatic, עברית, or English) and the opacity, and connect or disconnect Claude Code.
 - **Ctrl+Shift+H** (⌘⇧H on Mac) shows or hides the widget.
 - When an approval is waiting, press **Y** to allow or **N** to deny. If a command looks risky, you need to confirm it a second time.
 - Terminal commands from the Claude desktop app (its Terminal panel) are approved in the app's own card, not in Agent Tower.

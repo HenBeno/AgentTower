@@ -78,7 +78,7 @@ The clip is a sample board, not a recording of a private session. [Watch the sam
   <img src="docs/readme/daily.png" width="380" alt="Today: sessions, wait time, approvals, tokens, and the week">
 </p>
 
-The tray icon (menu bar on macOS, notification area on Windows) shows and hides the window, turns on **Hide when idle**, changes the opacity, and connects or disconnects Claude Code. **Ctrl+Shift+H** (⌘⇧H on Mac) shows or hides the window. The sidebar button shrinks it to avatars. The minus button shrinks it to a bar.
+The tray icon (menu bar on macOS, notification area on Windows) shows and hides the window, turns on **Hide when idle**, changes the interface language (**Language / שפה**: Automatic, עברית, or English) and the opacity, and connects or disconnects Claude Code. The language setting changes only the interface; questions and messages from Claude are always shown as written, so Hebrew content stays Hebrew (right-to-left) even with an English interface. **Ctrl+Shift+H** (⌘⇧H on Mac) shows or hides the window. The sidebar button shrinks it to avatars. The minus button shrinks it to a bar.
 
 ## From the installer to a live session
 
