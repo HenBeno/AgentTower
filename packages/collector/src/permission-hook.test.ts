@@ -260,3 +260,19 @@ test('the request says what kind of action it is: badge, plain sentence, button 
   await call('POST', `/requests/${req.id}/decision`, { behavior: 'deny' });
   await run;
 });
+
+test('oversized review input stays with Claude Code without a widget request', async () => {
+  const sessionId = 'review-in-host';
+  const result = await runHook(permissionPayload(sessionId, 'Write', { file_path: '/tmp/example.txt', content: 'Ordinary text. '.repeat(500) }));
+  assert.deepEqual(result, { code: 0, stdout: '' });
+  assert.equal((await call('GET', '/requests')).json.requests.some((item: { sessionId: string }) => item.sessionId === sessionId), false);
+});
+
+test('an exact widget review includes every field in the permission input', async () => {
+  const input = { command: 'printf hello', description: 'Print a greeting', timeout: 2500 };
+  const hook = runHook(permissionPayload('review-full', 'Bash', input));
+  const request = await pendingRequest('review-full');
+  assert.deepEqual(JSON.parse(request.review), input);
+  assert.equal((await call('POST', `/requests/${request.id}/decision`, { behavior: 'allow' })).status, 200);
+  assert.equal(JSON.parse((await hook).stdout).hookSpecificOutput.decision.behavior, 'allow');
+});

@@ -5,7 +5,8 @@ const path = require('node:path');
 const DEFAULT_SIZE = { width: 360, height: 560 };
 const MARGIN = 16;
 const FULL_MIN_HEIGHT = 120;
-const FULL_MIN_WIDTH = 180;
+const FULL_MIN_WIDTH = 240;
+const FULL_MIN = { width: FULL_MIN_WIDTH, height: FULL_MIN_HEIGHT };
 
 /** Strip and mini collapse the window. Those sizes must not be restored as the full board. */
 function usableFullBounds(bounds) {
@@ -42,4 +43,4 @@ function initialBounds(file, screen) {
   return { ...DEFAULT_SIZE, x: area.x + area.width - DEFAULT_SIZE.width - MARGIN, y: area.y + MARGIN };
 }
 
-module.exports = { DEFAULT_SIZE, initialBounds, save, usableFullBounds };
+module.exports = { DEFAULT_SIZE, FULL_MIN, initialBounds, save, usableFullBounds };

@@ -36,7 +36,7 @@ const titleOf = (s) => s.title || s.project || t('session');
 /** What the badge says: a question asked here is "Needs Input" even when the hook reported a permission prompt. */
 function badgeStatus(s, request, answered) {
   if (request) return request.kind === 'question' ? 'needs_input' : 'needs_permission';
-  if (answered) return 'working';
+  if (answered && !['expired', 'cancelled'].includes(answered.status)) return 'decision_sent';
   return s.status;
 }
 
@@ -62,7 +62,7 @@ function readonlyBlock(s) {
 }
 
 function decidedLine(decided) {
-  return h('div', { class: `activity decided ${decided.status}` }, icon(decided.status === 'denied' ? 'x' : 'check', 13), decidedLabel(decided.status));
+  return h('div', { class: `activity decided ${decided.status}` }, icon(decided.status === 'expired' ? 'clock' : ['denied', 'cancelled'].includes(decided.status) ? 'x' : 'check', 13), decidedLabel(decided.status));
 }
 
 function progressBlock(s, cls = '') {
@@ -101,10 +101,11 @@ function cardBody(s, { request, approval, decided, answered }) {
 export function card(s, opts) {
   const { onOpen, notice, request, flash, approval, target, run, runActions, decided } = opts;
   const answered = Boolean(!request && isWaiting(s) && decided); // answered from the widget; the tool is still running
-  const status = badgeStatus(s, request, answered);
+  const status = badgeStatus(s, request, answered ? decided : undefined);
   const waiting = WAITING.has(status);
-  return h('div', { class: `card st-${status}${waiting ? ' waiting' : ''}`, role: 'button', tabindex: 0, onclick: () => onOpen(s.id),
-    onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(s.id); } },
+  return h('article', { class: `card st-${status}${waiting ? ' waiting' : ''}`, onclick: (e) => {
+    if (!e.target.closest('button,input,label,fieldset,.approval,.reply-row')) onOpen(s.id);
+  } },
     avatar(s.id, status, 36),
     h('div', { class: 'card-main' },
       h('div', { class: 'card-top' },
@@ -112,7 +113,7 @@ export function card(s, opts) {
         h('span', { class: 'spacer' }),
         cardActions(s, target, opts),
         waiting ? null : statusPill(status)),
-      h('div', { class: 'title', dir: 'auto', title: titleOf(s) }, titleOf(s)),
+      h('button', { type: 'button', class: 'title card-open', dir: 'auto', title: titleOf(s), 'data-key': `open:${s.id}`, onclick: () => onOpen(s.id) }, titleOf(s)),
       h('div', { class: 'meta' },
         s.project ? h('span', { class: 'project' }, icon('folder', 12), h('span', { dir: 'auto' }, s.project)) : null,
         h('span', { class: 'age' }, relativeTime(s.lastEventAt))),
@@ -138,17 +139,21 @@ function taskRow(task) {
     h('span', { dir: 'auto' }, task.subject, task.status === 'in_progress' ? h('span', { class: 'current' }, t('current')) : null));
 }
 
-export function detail(s, events, { onBack, onJump, target }) {
+export function detail(s, events, { onBack, onJump, target, request, approval, decided, flash }) {
+  const answered = Boolean(!request && isWaiting(s) && decided);
+  const status = badgeStatus(s, request, answered ? decided : undefined);
   const tasks = s.tasks.length > 0 ? s.tasks.map(taskRow) : h('div', { class: 'no-tasks' }, t('noTasks'));
   const recent = events.slice(-15).reverse();
   return h('div', { class: 'detail' },
     h('div', { class: 'back-bar' }, h('button', { class: 'back', onclick: onBack }, icon('back', 14), t('back'))),
     h('div', { class: 'detail-scroll' },
       h('div', { class: 'detail-head' },
-        avatar(s.id, s.status, 48),
+        avatar(s.id, status, 48),
         h('div', { class: 'detail-title' },
           h('div', { class: 'title', dir: 'auto' }, titleOf(s)),
-          h('div', { class: 'meta' }, s.project ? h('span', { class: 'project' }, icon('folder', 12), h('span', { dir: 'auto' }, s.project)) : null, statusPill(s.status)))),
+          h('div', { class: 'meta' }, s.project ? h('span', { class: 'project' }, icon('folder', 12), h('span', { dir: 'auto' }, s.project)) : null, statusPill(status)))),
+      request ? approvalBlock(request, approval) : answered ? decidedLine(decided) : isWaiting(s) && s.pending ? readonlyBlock(s) : null,
+      flash ? h('div', { class: 'flash', role: 'status' }, flash) : null,
       progressBlock(s, 'large'),
       s.lastMessage ? [h('h3', {}, t('lastReply')), h('div', { class: 'finish open', dir: 'auto' }, s.lastMessage)] : null,
       factsLine(s, { finished: true }),

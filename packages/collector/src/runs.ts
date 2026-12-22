@@ -19,6 +19,8 @@ export function processSpawner(runnerPath: string, env: NodeJS.ProcessEnv): RunS
     start(run, onExit) {
       const child = spawn(process.execPath, [runnerPath], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, env: { ...env, AGENT_TOWER_RUNNER: '1' } });
       // The prompt travels over stdin so it never shows up in `ps` output.
+      // A runner can exit before reading stdin. The exit/error handlers own the result.
+      child.stdin.on('error', () => undefined);
       child.stdin.end(JSON.stringify({ runId: run.id, cwd: run.cwd, prompt: run.prompt }));
       child.on('exit', onExit);
       child.on('error', () => onExit(null));

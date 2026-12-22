@@ -1,5 +1,5 @@
 import type * as http from 'node:http';
-import { assessRisk, classifyCommand, describeTool, diffPreview } from '@agent-tower/shared';
+import { assessRisk, classifyCommand, describeTool, diffPreview, reviewInput } from '@agent-tower/shared';
 import { parseDecision, parseQuestions, type RequestBroker } from './broker';
 import { isOpenableFolder } from './focus';
 import { readJson, sendJson } from './http-util';
@@ -43,19 +43,23 @@ async function createRequest({ req, res, deps }: Ctx): Promise<void> {
   if (summary === undefined) return sendJson(res, 400, { error: 'summary or toolInput is required' });
   const rawQuestions = v.questions ?? (v.toolName === 'AskUserQuestion' ? toolInput?.questions : undefined);
   const questions = rawQuestions === undefined ? undefined : parseQuestions(rawQuestions);
-  if (rawQuestions !== undefined && !questions) return sendJson(res, 400, { error: 'invalid questions' });
+  if ((rawQuestions !== undefined && (v.toolName !== 'AskUserQuestion' || !questions)) || (v.toolName === 'AskUserQuestion' && !questions)) {
+    return sendJson(res, 400, { error: 'invalid questions' });
+  }
   const now = Date.now();
   const ttlMs = typeof v.ttlMs === 'number' && v.ttlMs > 0 ? Math.min(v.ttlMs, MAX_TTL_MS) : undefined;
+  const review = !questions && v.reviewVersion === 1 ? reviewInput(toolInput) : undefined;
+  if (!questions && v.reviewVersion === 1 && !review) return sendJson(res, 400, { error: 'complete tool input is required' });
   const command = v.toolName === 'Bash' && typeof toolInput?.command === 'string' ? toolInput.command : undefined;
   const risk = assessRisk(v.toolName, toolInput);
   const classified = toolInput === undefined ? undefined : classifyCommand(v.toolName, toolInput);
   const commandInfo = classified && risk ? { ...classified, tone: 'danger' as const } : classified;
   const diff = toolInput === undefined ? undefined : diffPreview(v.toolName, toolInput);
   const request = deps.broker.create(
-    { ...(ttlMs ? { expiresAt: now + ttlMs } : {}), ...(command ? { detail: command } : {}), ...(risk ? { risk } : {}), ...(commandInfo ? { command: commandInfo } : {}), ...(diff ? { diff } : {}), sessionId: v.sessionId.slice(0, 200), kind: questions ? 'question' : 'permission', toolName: v.toolName.slice(0, 200), summary: summary.slice(0, MAX_SUMMARY_CHARS), ...(questions ? { questions } : {}) },
+    { ...(review ? { review } : {}), ...(ttlMs ? { expiresAt: now + ttlMs } : {}), ...(command ? { detail: command } : {}), ...(risk ? { risk } : {}), ...(commandInfo ? { command: commandInfo } : {}), ...(diff ? { diff } : {}), sessionId: v.sessionId.slice(0, 200), kind: questions ? 'question' : 'permission', toolName: v.toolName.slice(0, 200), summary: summary.slice(0, MAX_SUMMARY_CHARS), ...(questions ? { questions } : {}) },
     now,
   );
-  sendJson(res, 201, { id: request.id });
+  sendJson(res, 201, { id: request.id, ...(v.reviewVersion === 1 ? { reviewVersion: 1 } : {}) });
 }
 
 async function requestRoute(ctx: Ctx): Promise<boolean> {

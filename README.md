@@ -20,7 +20,7 @@ Download a build, or build it from source. The Windows file in [release 0.1.0](h
 | Windows 10/11, 64-bit | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
 | macOS, Apple Silicon and Intel | Not in this release. Build the disk image on a Mac with the commands below. |
 
-To build from source you need Git and Node.js 20 or newer:
+To build from source you need Git and Node.js 22.12 or newer:
 
 ```bash
 git clone https://github.com/HenBeno/ClaudeTower.git
@@ -40,7 +40,7 @@ Run the installer, then follow [From the installer to a live session](#from-the-
 1. Run `Agent-Tower-Setup-<version>-win-x64.exe`. It installs for your user only, so no administrator account is needed, and then it starts Agent Tower.
 2. On the first launch, choose **Connect**. Leave **Open Agent Tower at login** checked if you want the window ready after a restart.
 
-An unsigned file still trips Windows. SmartScreen ("Windows protected your PC") can be passed with **More info**, then **Run anyway**. Smart App Control is stricter: if it reports that an Application Control policy blocked the file, there is no **Run anyway**, and the file will not open while that policy is on.
+Windows may warn about or block the unsigned installer. Do not bypass the warning. Wait for a signed build.
 
 ### Install on macOS
 
@@ -66,7 +66,7 @@ The clip is a sample board, not a recording of a private session. [Watch the sam
 | You need to… | What you do |
 | --- | --- |
 | See every session | The board lists working, waiting, idle, failed, and finished sessions. The header shows how many are live and how many are waiting on you. |
-| Allow or refuse a command | The card shows the command, and a warning when it is hard to undo. **Allow** / **Deny**, or **Y** / **N** for the top card. A dangerous action asks for a second click. |
+| Allow or refuse a command | Open **Review exact tool input** before choosing **Allow**. Use **Tab**, then **Enter** or **Space**, to activate a button. If the full input is unavailable, approve in Claude Code instead. |
 | Review an edit before it lands | Edit and write requests show the file, with removed lines in red and added lines in green. |
 | Answer a question | Multiple choice, or your own text, sent back to that session. |
 | See progress | A bar appears only when the session reports real task counts. |
@@ -148,7 +148,7 @@ Install the `.vsix` from the repository root with **Extensions: Install from VSI
 | No sessions | The tray menu should say Agent Tower is connected. Then restart the Claude Code session. |
 | Approvals still appear in Claude Code | That session started before Connect. Restart it. After 60 seconds with no answer, the normal dialog is expected. |
 | "Hook failed" in Claude Code | The app was moved or deleted while it was still connected. Open Agent Tower once so it can fix the path, or choose Disconnect. |
-| Windows blocks the installer | Unsigned build. Use **More info → Run anyway**. If an Application Control policy blocked the file, Smart App Control is on and will not offer that button. |
+| Windows blocks the installer | Do not bypass Windows protections. Wait for a signed build. |
 | Hooks do not run on Windows | Some managed PCs block PowerShell. The hooks are PowerShell commands. |
 
 Logs: `~/.agent-tower/collector.log`. More detail is in [INSTALL.md](INSTALL.md).
@@ -220,7 +220,7 @@ npm run dist:mac    # macOS: release/installers/Agent-Tower-<version>-mac-arm64.
 1. הפעילו את `Agent-Tower-Setup-<version>-win-x64.exe`. ההתקנה היא למשתמש הנוכחי בלבד, בלי צורך בהרשאות מנהל. בסיום Agent Tower ייפתח.
 2. בהפעלה הראשונה בחרו **Connect**. השאירו את **Open Agent Tower at login** מסומן אם תרצו שהחלון יהיה זמין אחרי הפעלה מחדש.
 
-SmartScreen עשוי להציג את האזהרה **Windows protected your PC**. אם מופיעה האפשרות, אפשר לבחור **More info** ואז **Run anyway**. אם Smart App Control מדווח שמדיניות בקרת היישומים חסמה את הקובץ, האפשרות **Run anyway** לא תופיע והקובץ לא ייפתח כל עוד המדיניות פעילה.
+Windows עשוי להזהיר מפני המתקין הלא חתום או לחסום אותו. אל תעקפו את האזהרה. המתינו לגרסה חתומה.
 
 #### התקנה ב-macOS
 
@@ -246,7 +246,7 @@ https://github.com/user-attachments/assets/67e556a3-534a-427b-905d-1ff1e8c7bf1e
 | מה תרצו לעשות | איך עושים את זה |
 | --- | --- |
 | לראות את כל הסשנים | הלוח מציג סשנים שעובדים, ממתינים, לא פעילים, נכשלו או הסתיימו. הכותרת מראה כמה פעילים וכמה מחכים לתשובה. |
-| לאשר או לדחות פקודה | הכרטיס מציג את הפקודה ומזהיר כשקשה לבטל אותה. לחצו **Allow** או **Deny**, או **Y** או **N** לכרטיס העליון. פעולה מסוכנת דורשת אישור נוסף. |
+| לאשר או לדחות פקודה | פתחו את הקלט המלא של הכלי לפני אישור. אפשר לעבור בין הכפתורים עם **Tab** ולהפעיל אותם עם **Enter** או **Space**. אם הקלט המלא אינו זמין, אשרו ב-Claude Code. |
 | לבדוק עריכה לפני אישור | בקשת עריכה או כתיבה מציגה את הקובץ, עם שורות שהוסרו באדום ושורות שנוספו בירוק. |
 | לענות על שאלה | אפשר לבחור תשובה מהרשימה או לכתוב תשובה חופשית. התשובה נשלחת לסשן המתאים. |
 | לעקוב אחר התקדמות | פס התקדמות מופיע רק כשהסשן מדווח על מספר המשימות בפועל. |
@@ -340,7 +340,7 @@ npm run vsix
 | לא מופיעים סשנים | ודאו שבתפריט של Agent Tower מופיע שהיישום מחובר. אחר כך הפעילו מחדש את הסשן של Claude Code. |
 | בקשות אישור עדיין מופיעות ב-Claude Code | ייתכן שהסשן התחיל לפני החיבור. הפעילו אותו מחדש. אחרי 60 שניות בלי תשובה, חלון האישור הרגיל של Claude Code אמור להופיע. |
 | מופיעה השגיאה "Hook failed" | היישום הועבר או נמחק כשהיה מחובר. פתחו את Agent Tower פעם אחת כדי שיתקן את הנתיב, או בחרו **Disconnect**. |
-| Windows חוסם את המתקין | המתקין לא חתום. בחרו **More info → Run anyway** אם האפשרות מופיעה. Smart App Control לא יציע אותה אם הוא חוסם את הקובץ. |
+| Windows חוסם את המתקין | אל תעקפו את הגנות Windows. המתינו לגרסה חתומה. |
 | hooks לא פועלים ב-Windows | בחלק מהמחשבים המנוהלים PowerShell חסום. ה-hooks מופעלים באמצעות פקודות PowerShell. |
 
 היומן נמצא ב-`~/.agent-tower/collector.log`. לפרטים נוספים ראו [INSTALL.md](INSTALL.md).

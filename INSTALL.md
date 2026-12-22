@@ -15,7 +15,7 @@ Agent Tower is a small always-on-top window that shows every running Claude Code
 ## Windows
 
 1. Run `Agent-Tower-Setup-<version>-win-x64.exe`. It installs for your user only, so no administrator rights are needed.
-2. If SmartScreen shows "Windows protected your PC", click **More info** → **Run anyway**. The installer is not code-signed.
+2. If Windows warns about or blocks the unsigned installer, stop and wait for a signed build. Do not bypass Windows protections.
 3. Agent Tower starts when setup finishes. Click **Connect** when it asks to connect to Claude Code.
 
 ## After installing
@@ -23,7 +23,7 @@ Agent Tower is a small always-on-top window that shows every running Claude Code
 - Sessions you start **from now on** appear in the widget. Restart any session that was already open.
 - The lighthouse icon is in the menu bar (macOS) or the taskbar tray (Windows). Use it to show or hide the widget, turn on **Hide when idle**, change the interface language (**Language / שפה**: Automatic, עברית, or English) and the opacity, and connect or disconnect Claude Code.
 - **Ctrl+Shift+H** (⌘⇧H on Mac) shows or hides the widget.
-- When an approval is waiting, press **Y** to allow or **N** to deny. If a command looks risky, you need to confirm it a second time.
+- When an approval is waiting, use **Tab** to reach the review and decision buttons, then **Enter** or **Space** to activate them. Risky actions ask again before sending an approval.
 - Terminal commands from the Claude desktop app (its Terminal panel) are approved in the app's own card, not in Agent Tower.
 
 ## What you see on the board

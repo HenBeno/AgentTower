@@ -1,4 +1,4 @@
-import { pressAllow, refreshCountdowns, runBanner } from './approval.js';
+import { refreshCountdowns, runBanner } from './approval.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { logo } from './logo.js';
@@ -19,15 +19,20 @@ const app = document.getElementById('app');
 const fromHash = new URLSearchParams(location.hash.slice(1)).get('token');
 if (fromHash) {
   sessionStorage.setItem(TOKEN_KEY, fromHash);
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + location.search);
 }
-const token = sessionStorage.getItem(TOKEN_KEY);
+const token = window.agentTowerShell ? null : sessionStorage.getItem(TOKEN_KEY);
+const hasTransport = Boolean(token || window.agentTowerShell);
 
 const ui = { sessions: [], connected: false, selected: null, events: [], mode: 'full', notices: {}, requests: [], runs: [], flash: {}, footerOpen: {}, targets: {}, diag: null, diagDismissed: new Set(), hiddenRuns: new Set(), stats: null, daily: null, muted: localStorage.getItem(MUTE_KEY) === '1', startError: '' };
 const lastStatus = new Map();
 const drafts = new Map();
 const armed = new Set();
 const expanded = new Set();
+const sending = new Set();
+let starting = false;
+let submittedRun;
+let expiredId = '';
 const COUNTDOWN_TICK_MS = 1000;
 const alreadyHandled = (status) => ({ allowed: t('alreadyAllowed'), denied: t('alreadyDenied'), answered: t('alreadyAnswered'), cancelled: t('cancelled') })[status] ?? t('alreadyHandled');
 
@@ -91,15 +96,23 @@ function setFlash(sessionId, text) {
   setTimeout(() => { const { [sessionId]: _gone, ...rest } = ui.flash; ui.flash = rest; render(); }, 5000);
 }
 
+function actionable(request) {
+  return request.status === 'pending' && (!request.expiresAt || request.expiresAt > Date.now());
+}
+
 async function decide(request, decision) {
+  if (!ui.connected || sending.has(request.id) || !actionable(request)) return;
+  sending.add(request.id);
+  render();
   try {
-    await api(token, `/requests/${encodeURIComponent(request.id)}/decision`, { method: 'POST', body: JSON.stringify(decision) });
-    drafts.delete(request.id);
+    const result = await api(token, `/requests/${encodeURIComponent(request.id)}/decision`, { method: 'POST', body: JSON.stringify(decision) });
+    ui.requests = ui.requests.map((item) => item.id === request.id && item.status === 'pending'
+      ? { ...item, status: result.status, decidedAt: Date.now() } : item);
+    for (const key of drafts.keys()) if (key.startsWith(`${request.id}:q:`)) drafts.delete(key);
   } catch (error) {
-    // 409 = someone (or an earlier click) already handled it, or the session was stopped.
     if (error.status === 409) setFlash(request.sessionId, alreadyHandled(error.body?.status));
     else setFlash(request.sessionId, t('sendFailed'));
-  }
+  } finally { sending.delete(request.id); render(); }
 }
 
 const stopRun = (id) => api(token, `/runs/${encodeURIComponent(id)}/stop`, { method: 'POST' }).catch(() => undefined);
@@ -139,7 +152,7 @@ function problems() {
   const inApp = Boolean(shell()?.connect);
   const fix = inApp ? { action: t('connect'), onAction: () => shell().connect() } : { run: INSTALL_HINT };
   const list = [];
-  if (!ui.connected && ui.everConnected) {
+  if (!ui.connected && ui.checkedConnection) {
     list.push(inApp
       ? { id: 'offline', text: t('lostService'), sticky: true }
       : { id: 'offline', text: t('cannotReach'), run: COLLECTOR_HINT, sticky: true });
@@ -163,7 +176,16 @@ function emptyState(text, sub) {
   return h('div', { class: 'empty' }, logo(40), h('div', { class: 'empty-title' }, text), sub ? h('div', { class: 'empty-sub' }, sub) : null);
 }
 
+function syncLaunch() {
+  if (!submittedRun) return;
+  const run = ui.runs.find((r) => r.id === submittedRun);
+  if (!run || run.status === 'starting') return;
+  if (run.status !== 'failed' && run.status !== 'stopped') { drafts.delete('new-cwd'); drafts.delete('new-prompt'); }
+  submittedRun = undefined;
+}
+
 async function startSession(cwd, prompt) {
+  if (starting || submittedRun || !ui.connected) return;
   const folder = cwd.trim();
   const task = prompt.trim();
   if (!folder || !task) {
@@ -171,16 +193,15 @@ async function startSession(cwd, prompt) {
     render();
     return;
   }
+  starting = true;
+  ui.startError = '';
+  render();
   try {
-    await api(token, '/runs', { method: 'POST', body: JSON.stringify({ cwd: folder, prompt: task }) });
-    drafts.delete('new-cwd');
-    drafts.delete('new-prompt');
-    ui.startError = '';
-    render();
-  } catch {
-    ui.startError = t('startFailed');
-    render();
-  }
+    const { run } = await api(token, '/runs', { method: 'POST', body: JSON.stringify({ cwd: folder, prompt: task }) });
+    submittedRun = run.id;
+    syncLaunch();
+  } catch { ui.startError = t('startFailed'); }
+  finally { starting = false; render(); }
 }
 
 async function sendMessage(runId, text, draftKey) {
@@ -213,8 +234,8 @@ async function open(id) {
   ui.events = [];
   render();
   try {
-    ui.events = (await api(token, `/sessions/${encodeURIComponent(id)}/events`)).events;
-    render();
+    const { events } = await api(token, `/sessions/${encodeURIComponent(id)}/events`);
+    if (ui.selected === id && ui.connected) { ui.events = events; render(); }
   } catch {
     /* detail still shows session fields */
   }
@@ -286,7 +307,7 @@ function header(visible) {
     h('span', { class: 'count', title: `${live} ${live === 1 ? t('sessionOne') : t('sessions')}` }, String(live)),
     waiting > 0 ? h('span', { class: 'need-pill' }, `${waiting} ${t('waiting')}`) : null,
     h('span', { class: 'spacer' }),
-    statsButton(),
+    ui.connected ? statsButton() : null,
     headerButton(ui.muted ? 'volume-off' : 'volume', ui.muted ? t('soundOff') : t('soundOn'), toggleMute, 'full-only'),
     ...modeButtons(),
     shell() ? headerButton('x', t('closeTray'), () => shell().hide()) : null);
@@ -305,90 +326,91 @@ function render() {
   }
 }
 
-/** A request answered from this widget after the session started waiting: the card should not look unanswered while the tool runs. */
+/** Acknowledgment is not proof that the session has resumed. */
 function decidedFor(s) {
-  const since = s.pending?.since ?? 0;
-  return ui.requests.find((r) => r.sessionId === s.id && ['allowed', 'denied', 'answered'].includes(r.status) && (r.decidedAt ?? 0) >= since - 2000);
+  if (!isWaiting(s) || !s.pending) return undefined;
+  const last = ui.requests.findLast((r) => r.sessionId === s.id);
+  if (!last || last.createdAt < s.pending.since || (s.pending.tool && last.toolName !== s.pending.tool)) return undefined;
+  if (last.expiresAt && ['pending', 'cancelled'].includes(last.status) && last.expiresAt <= (last.decidedAt ?? Date.now())) return { ...last, status: 'expired' };
+  return ['allowed', 'denied', 'answered', 'cancelled'].includes(last.status) ? last : undefined;
 }
 
-/** The request on the first visible card that has one: the target of the Y / N keys. */
-function topRequest(visible) {
-  for (const s of visible) {
-    const r = ui.requests.find((x) => x.sessionId === s.id && x.status === 'pending');
-    if (r) return r;
-  }
-  return undefined;
-}
-
-function onKey(event) {
-  if (event.metaKey || event.ctrlKey || event.altKey || ui.selected) return;
-  const target = event.target;
-  if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-  // event.key follows the keyboard layout, so a Hebrew layout turns Y/N into other letters.
-  // The physical keys stay KeyY and KeyN on every layout.
-  const allow = event.code === 'KeyY' || event.key.toLowerCase() === 'y';
-  const deny = event.code === 'KeyN' || event.key.toLowerCase() === 'n';
-  if (!allow && !deny) return;
-  const visible = sortSessions(ui.sessions.filter((s) => !s.hidden), new Set(ui.requests.filter((r) => r.status === 'pending').map((r) => r.sessionId)));
-  const request = topRequest(visible);
-  if (!request || request.kind !== 'permission') return;
-  event.preventDefault();
-  if (allow) pressAllow(request, { armed, rerender: render, onDecide: decide });
-  else decide(request, { behavior: 'deny' });
-}
-document.addEventListener('keydown', onKey);
-setInterval(() => refreshCountdowns(), COUNTDOWN_TICK_MS);
+setInterval(() => {
+  const expired = ui.requests.filter((r) => r.status === 'pending' && !actionable(r)).map((r) => r.id).join(',');
+  if (expired !== expiredId) { expiredId = expired; render(); }
+  else refreshCountdowns();
+}, COUNTDOWN_TICK_MS);
 
 function draw() {
-  if (!token) {
+  if (!hasTransport) {
     app.replaceChildren(h('div', { class: 'empty' }, t('missingToken')));
     return;
   }
-  const pending = ui.requests.filter((r) => r.status === 'pending');
-  const visible = sortSessions(ui.sessions.filter((s) => !s.hidden), new Set(pending.map((r) => r.sessionId)));
-  const selected = ui.sessions.find((s) => s.id === ui.selected);
+  const pending = ui.connected ? ui.requests.filter(actionable) : [];
+  const visible = ui.connected ? sortSessions(ui.sessions.filter((s) => !s.hidden), new Set(pending.map((r) => r.sessionId))) : [];
+  const selected = visible.find((s) => s.id === ui.selected);
   if (ui.mode === 'mini') { app.replaceChildren(header(visible)); return; }
+  const requestFor = (s) => pending.find((r) => r.sessionId === s.id);
+  const approvalFor = (request) => ({ drafts, armed, expanded, rerender: render, onDecide: decide, sending: sending.has(request?.id) });
   let body;
   if (ui.mode === 'strip') body = strip(visible, { onOpen: (id) => { setMode('full'); open(id); } });
+  else if (!ui.connected) body = h('main', {}, problems().map(diagBanner), ui.checkedConnection ? null : emptyState(t('connecting')));
   else if (ui.daily) body = dailyView(ui.stats, { range: ui.daily, onRange: openDaily, onBack: () => { ui.daily = null; render(); } });
-  else if (selected) body = detail(selected, ui.events, { onBack: () => { ui.selected = null; render(); }, onJump: jump, target: ui.targets[selected.id] });
-  else if (visible.length === 0 && !ui.sessions.some((s) => s.hidden)) {
-    const start = ui.diag?.sdk ? newSessionForm({ drafts, error: ui.startError, onStart: startSession }) : null;
-    body = h('main', {}, problems().map(diagBanner), start, ui.connected ? emptyState(t('emptyTitle'), t('emptySub')) : emptyState(t('connecting')));
-  }
-  else {
-    const start = ui.diag?.sdk ? newSessionForm({ drafts, error: ui.startError, onStart: startSession }) : null;
-    const banners = [...problems().map(diagBanner), start, ...ui.runs.filter((r) => (r.status === 'starting' || r.status === 'failed') && !ui.hiddenRuns.has(r.id)).map((r) => runBanner(r, { onStop: stopRun, onDismiss: dismissRun }))].filter(Boolean);
-    const top = topRequest(visible);
-    const approval = { drafts, armed, expanded, rerender: render, onDecide: decide, topId: top?.id };
-    const cardFor = (s) => card(s, {
-      onOpen: open, onHide: hide, onJump: jump, onOpenProject: openProject, onDismiss: dismissNotice, notice: ui.notices[s.id],
-      request: ui.requests.find((r) => r.sessionId === s.id && r.status === 'pending'), flash: ui.flash[s.id], approval, target: ui.targets[s.id], decided: decidedFor(s),
-      run: ui.runs.find((r) => r.sessionId === s.id), runActions: { onSend: sendMessage, onStop: stopRun },
-    });
+  else if (selected) {
+    const request = requestFor(selected);
+    body = detail(selected, ui.events, { onBack: () => { ui.selected = null; render(); app.querySelector(`[data-key="${CSS.escape(`open:${selected.id}`)}"]`)?.focus(); },
+      onJump: jump, target: ui.targets[selected.id], request, approval: approvalFor(request), decided: decidedFor(selected), flash: ui.flash[selected.id] });
+  } else {
+    const start = ui.diag?.sdk ? newSessionForm({ drafts, error: ui.startError, starting: Boolean(starting || submittedRun), onStart: startSession }) : null;
+    const banners = [...problems().map(diagBanner),
+      ...ui.runs.filter((r) => (r.status === 'starting' || r.status === 'failed') && !ui.hiddenRuns.has(r.id)).map((r) => runBanner(r, { onStop: stopRun, onDismiss: dismissRun })), start];
+    const cardFor = (s) => {
+      const request = requestFor(s);
+      return card(s, {
+        onOpen: open, onHide: hide, onJump: jump, onOpenProject: openProject, onDismiss: dismissNotice, notice: ui.notices[s.id],
+        request, flash: ui.flash[s.id], approval: approvalFor(request), target: ui.targets[s.id], decided: decidedFor(s),
+        run: ui.runs.find((r) => r.sessionId === s.id), runActions: { onSend: sendMessage, onStop: stopRun },
+      });
+    };
     const live = visible.filter((s) => s.status !== 'done');
     body = h('main', {}, banners,
-      live.length === 0 && visible.length === 0 ? emptyState(t('emptyTitle'), t('emptySub')) : live.map(cardFor),
+      visible.length === 0 && !ui.sessions.some((s) => s.hidden) && !ui.runs.some((r) => ['starting', 'failed'].includes(r.status) && !ui.hiddenRuns.has(r.id))
+        ? emptyState(t('emptyTitle'), t('emptySub')) : live.map(cardFor),
       footer({ finished: visible.filter((s) => s.status === 'done'), hidden: ui.sessions.filter((s) => s.hidden), open: ui.footerOpen, onToggle: toggleFooter, onRestore: restore, cardFor }));
   }
   app.replaceChildren(header(visible), body);
 }
 
-if (token) {
+if (hasTransport) {
   connect(token, {
     onSnapshot: ({ sessions, requests = [], runs = [] }) => {
       notifyTransitions(sessions);
       ui.sessions = sessions;
       ui.requests = requests;
       ui.runs = runs;
+      syncLaunch();
+      for (const key of expanded) if (key.startsWith('review:') && !requests.some((r) => r.status === 'pending' && `review:${r.id}` === key)) expanded.delete(key);
       refreshTargets();
       refreshStats();
-      if (ui.selected) api(token, `/sessions/${encodeURIComponent(ui.selected)}/events`).then((r) => { ui.events = r.events; render(); }, () => {});
+      const id = ui.selected;
+      if (id) api(token, `/sessions/${encodeURIComponent(id)}/events`).then((r) => {
+        if (ui.selected === id && ui.connected) { ui.events = r.events; render(); }
+      }, () => {});
       render();
     },
-    onStatus: (connected) => { ui.connected = connected; if (connected) { ui.everConnected = true; refreshDiagnostics(); } render(); },
+    onStatus: (connected) => {
+      ui.connected = connected;
+      ui.checkedConnection = true;
+      if (connected) refreshDiagnostics();
+      else {
+        armed.clear(); expanded.clear();
+        if (submittedRun) { submittedRun = undefined; ui.startError = t('startFailed'); }
+      }
+      render();
+    },
   });
-  setInterval(() => { render(); refreshTargets(true); if (ui.connected) refreshDiagnostics(); }, TICK_MS); // refresh relative times and jump hints
+  setInterval(() => { render(); if (ui.connected) { refreshTargets(true); refreshDiagnostics(); } }, TICK_MS);
 }
+
 if (shell()) document.body.classList.add('in-shell');
 setMode(localStorage.getItem(MODE_KEY) ?? 'full');

@@ -3,6 +3,13 @@ const RETRY_MIN_MS = 1000;
 const RETRY_MAX_MS = 10000;
 
 export function connect(token, { onSnapshot, onStatus }) {
+  if (window.agentTowerShell?.watch) {
+    window.agentTowerShell.watch(({ snapshot, connected }) => {
+      if (snapshot) onSnapshot(snapshot);
+      if (typeof connected === 'boolean') onStatus(connected);
+    });
+    return;
+  }
   let stopped = false;
   let retry = RETRY_MIN_MS;
 
@@ -45,6 +52,11 @@ export function connect(token, { onSnapshot, onStatus }) {
 }
 
 export async function api(token, path, options = {}) {
+  if (window.agentTowerShell?.request) {
+    const { status, json } = await window.agentTowerShell.request(path, options.method ?? 'GET', options.body);
+    if (status < 200 || status >= 300) throw Object.assign(new Error(`HTTP ${status}`), { status, body: json });
+    return json;
+  }
   const headers = { 'x-agent-tower-token': token, ...(options.body ? { 'content-type': 'application/json' } : {}) };
   const res = await fetch(path, { ...options, headers });
   const json = await res.json().catch(() => ({}));

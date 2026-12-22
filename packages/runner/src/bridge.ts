@@ -1,5 +1,4 @@
-import * as crypto from 'node:crypto';
-import * as http from 'node:http';
+import { collectorJson, reviewInput } from '@agent-tower/shared';
 
 const SUMMARY_MAX = 200;
 const POLL_SECONDS = 25;
@@ -53,65 +52,19 @@ interface HttpResult {
   json: Json;
 }
 
-function proofsMatch(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function collectorProves(port: number, token: string): Promise<boolean> {
-  const nonce = crypto.randomBytes(16).toString('hex');
-  return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port, path: `/health?nonce=${nonce}`, timeout: 1000 }, (res) => {
-      let data = '';
-      res.on('data', (c: Buffer) => { if (data.length < 500) data += c.toString(); });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data) as { proof?: unknown };
-          const expected = crypto.createHmac('sha256', token).update(nonce).digest('hex');
-          resolve(typeof json.proof === 'string' && proofsMatch(json.proof, expected));
-        } catch {
-          resolve(false);
-        }
-      });
-    });
-    req.on('timeout', () => req.destroy());
-    req.on('error', () => resolve(false));
-  });
-}
-
 /** Talks to the collector's request API (loopback + token). */
 export class BrokerClient {
   constructor(private readonly port: number, private readonly token: string) {}
 
-  private async call(method: string, path: string, body?: unknown, signal?: AbortSignal, timeoutMs = 5000): Promise<HttpResult> {
-    if (!(await collectorProves(this.port, this.token))) throw new Error('collector identity check failed');
-    return new Promise((resolve, reject) => {
-      const req = http.request(
-        { host: '127.0.0.1', port: this.port, path, method, timeout: timeoutMs, headers: { 'x-agent-tower-token': this.token, 'content-type': 'application/json' } },
-        (res) => {
-          let data = '';
-          res.on('data', (c: Buffer) => (data += c.toString()));
-          res.on('end', () => {
-            try {
-              resolve({ status: res.statusCode ?? 0, json: data ? (JSON.parse(data) as Json) : {} });
-            } catch {
-              reject(new Error('invalid response from collector'));
-            }
-          });
-        },
-      );
-      req.on('timeout', () => req.destroy(new Error('collector timeout')));
-      req.on('error', reject);
-      signal?.addEventListener('abort', () => req.destroy(new Error('aborted')), { once: true });
-      req.end(body === undefined ? undefined : JSON.stringify(body));
-    });
+  private call(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal, timeoutMs = 5000): Promise<HttpResult> {
+    return collectorJson(this.port, this.token, { method, path, timeoutMs, ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(signal ? { signal } : {}) });
   }
 
   async createRequest(body: { sessionId: string; toolName: string; summary: string; toolInput?: unknown; questions?: unknown }): Promise<string> {
-    const res = await this.call('POST', '/requests', body);
+    if (!reviewInput(body.toolInput)) throw new Error('The complete tool input cannot be reviewed in Agent Tower');
+    const res = await this.call('POST', '/requests', { ...body, reviewVersion: 1 });
     const id = res.json.id;
-    if (res.status !== 201 || typeof id !== 'string') throw new Error(`collector refused the request (HTTP ${res.status})`);
+    if (res.status !== 201 || res.json.reviewVersion !== 1 || typeof id !== 'string') throw new Error(`collector refused the request (HTTP ${res.status})`);
     return id;
   }
 

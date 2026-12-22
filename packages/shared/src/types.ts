@@ -171,6 +171,8 @@ export interface ApprovalRequest {
   questions?: Question[];
   /** Longer text of the action (the shell command), for an expandable view. In memory only. */
   detail?: string;
+  /** Complete bounded tool input. Only present while a permission can be reviewed. */
+  review?: string;
   /** Set when the action looks hard to undo; the UI asks for a second click. */
   risk?: { reason: string };
   /** When the waiting hook gives up and Claude Code falls back to its own dialog. */

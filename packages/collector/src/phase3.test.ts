@@ -124,19 +124,20 @@ test('stale request: when the session is stopped the request is cancelled and ca
   const abort = new AbortController();
   let result: unknown;
   const run = runSession(
-    fakeSdk('sess-S', async (can) => { result = await can('Write', { file_path: '/x/a.ts', content: 'SECRET' }, { signal: abort.signal }); }),
+    fakeSdk('sess-S', async (can) => { result = await can('Write', { file_path: '/x/a.ts', content: 'Review fixture' }, { signal: abort.signal }); }),
     client(), { runId: 'rS', cwd: '/x', prompt: 's' }, abort,
   );
   const req = await pendingBy('Writing a.ts');
-  // File text appears only in the capped, in-memory diff preview, never in the summary or detail.
-  assert.ok(!JSON.stringify({ ...req, diff: undefined }).includes('SECRET'), 'file contents stay out of summary and detail');
-  assert.deepEqual(req.diff?.lines, [{ op: 'add', text: 'SECRET' }]);
+  assert.ok(!JSON.stringify({ ...req, diff: undefined, review: undefined }).includes('Review fixture'), 'full input stays out of summary and detail');
+  assert.deepEqual(req.diff?.lines, [{ op: 'add', text: 'Review fixture' }]);
+  assert.deepEqual(JSON.parse(req.review!), { file_path: '/x/a.ts', content: 'Review fixture' });
   abort.abort();
   await run;
   assert.deepEqual(result, { behavior: 'deny', message: 'The session was stopped' });
   const late = await call('POST', `/requests/${req.id}/decision`, { behavior: 'allow' });
   assert.equal(late.status, 409);
   assert.equal(late.json.status, 'cancelled');
+  assert.equal((await call('GET', '/requests')).json.requests.find((item: { id: string }) => item.id === req.id)?.review, undefined);
 });
 
 test('decisions are validated: wrong kind, unknown question, missing answers, unknown id', async () => {
@@ -227,4 +228,10 @@ test('follow-up messages: a message sent from the widget reaches the SDK input s
   assert.equal(await done, 'finished');
   assert.deepEqual(seen, ['first question', 'and then this']);
   assert.equal((await call('POST', `/runs/${runId}/message`, { text: 'too late' })).status, 409, 'a finished run takes no more messages');
+});
+
+test('a summary-only permission can be denied but cannot be authorized', async () => {
+  const { json: { id } } = await call('POST', '/requests', { sessionId: 'preview-only', toolName: 'Read', summary: 'Read a file' });
+  assert.equal((await call('POST', `/requests/${id}/decision`, { behavior: 'allow' })).status, 400);
+  assert.equal((await call('POST', `/requests/${id}/decision`, { behavior: 'deny' })).status, 200);
 });
