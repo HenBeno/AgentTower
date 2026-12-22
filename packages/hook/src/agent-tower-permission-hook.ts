@@ -4,11 +4,10 @@
  * Unlike agent-tower-hook this one BLOCKS (that is the point: it waits for your click), so it is strictly
  * bounded: at most AGENT_TOWER_PERMISSION_WAIT_MS (default 60s). It decides only when you answered in the
  * widget. In every other case (collector down, no answer, bad input) it prints nothing and exits 0,
- * which makes Claude Code show its normal permission dialog. Zero dependencies, never writes stderr.
+ * which makes Claude Code show its normal permission dialog. Never writes stderr.
  */
-import * as crypto from 'node:crypto';
+import { collectorJson, reviewInput } from '@agent-tower/shared';
 import * as fs from 'node:fs';
-import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
@@ -18,14 +17,7 @@ const CONNECT_TIMEOUT_MS = 1000;
 const STDIN_TIMEOUT_MS = 2000;
 const MAX_STDIN_BYTES = 4 * 1024 * 1024;
 const NEEDS_UPDATED_INPUT = new Set(['AskUserQuestion', 'ExitPlanMode']);
-const SMALL_INPUT_KEYS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'subagent_type'];
-const STRING_LIMIT = 300;
-const COMMAND_LIMIT = 1000;
-/** Edit/Write text for the diff preview; it goes only to the local collector and stays in memory. */
-const EDIT_TEXT_KEYS = ['old_string', 'new_string', 'content'];
-const EDIT_TEXT_LIMIT = 6000;
-const MAX_EDITS = 5;
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit']);
+
 /**
  * Tools whose own app shows a second approval card (the Claude desktop app's terminal tools ask for the exact
  * command line). An Allow here would close Claude Code's dialog but never reach that card, and the call is
@@ -95,78 +87,8 @@ function readStdin(): Promise<string> {
   });
 }
 
-function proofsMatch(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function collectorProves(token: string): Promise<boolean> {
-  const nonce = crypto.randomBytes(16).toString('hex');
-  return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port: PORT, path: `/health?nonce=${nonce}`, timeout: CONNECT_TIMEOUT_MS }, (res) => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (chunk: string) => { if (text.length < 500) text += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(text) as { proof?: unknown };
-          const expected = crypto.createHmac('sha256', token).update(nonce).digest('hex');
-          resolve(typeof json.proof === 'string' && proofsMatch(json.proof, expected));
-        } catch {
-          resolve(false);
-        }
-      });
-    });
-    req.on('timeout', () => { req.destroy(); resolve(false); });
-    req.on('error', () => resolve(false));
-  });
-}
-
-function send(method: string, urlPath: string, token: string, timeoutMs: number, body?: Json): Promise<Reply | undefined> {
-  return new Promise((resolve) => {
-    const payload = body ? JSON.stringify(body) : undefined;
-    const headers: Record<string, string | number> = { 'x-agent-tower-token': token };
-    if (payload) { headers['content-type'] = 'application/json'; headers['content-length'] = Buffer.byteLength(payload); }
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: urlPath, method, headers, timeout: timeoutMs }, (res) => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (c: string) => (text += c));
-      res.on('end', () => {
-        try { resolve({ status: res.statusCode ?? 0, json: text ? (JSON.parse(text) as Json) : {} }); } catch { resolve(undefined); }
-      });
-    });
-    req.on('timeout', () => { req.destroy(); resolve(undefined); });
-    req.on('error', () => resolve(undefined));
-    req.end(payload);
-  });
-}
-
-/** Only small, describable fields leave this process; AskUserQuestion's questions are the one structured exception. */
-function describableInput(toolName: string, input: unknown): Json {
-  if (!isRecord(input)) return {};
-  const out: Json = {};
-  for (const key of SMALL_INPUT_KEYS) {
-    const v = input[key];
-    if (typeof v === 'string' && v) out[key] = v.slice(0, key === 'command' ? COMMAND_LIMIT : STRING_LIMIT);
-  }
-  if (toolName === 'AskUserQuestion' && Array.isArray(input.questions)) out.questions = input.questions;
-  return EDIT_TOOLS.has(toolName) ? { ...out, ...editText(input) } : out;
-}
-
-function capText(source: Json): Json {
-  const out: Json = {};
-  for (const key of EDIT_TEXT_KEYS) {
-    const v = source[key];
-    if (typeof v === 'string') out[key] = v.slice(0, EDIT_TEXT_LIMIT);
-  }
-  return out;
-}
-
-/** Capped old/new text of an edit, so the widget can show a short diff. */
-function editText(input: Json): Json {
-  const edits = Array.isArray(input.edits) ? input.edits.filter(isRecord).slice(0, MAX_EDITS).map(capText) : undefined;
-  return { ...capText(input), ...(edits ? { edits } : {}) };
+function send(method: 'GET' | 'POST', urlPath: string, token: string, timeoutMs: number, body?: Json): Promise<Reply | undefined> {
+  return collectorJson(PORT, token, { method, path: urlPath, timeoutMs, ...(body ? { body: JSON.stringify(body) } : {}) }).catch(() => undefined);
 }
 
 /** Claude Code wants each answer as one string. Several selected labels are joined with ", ". */
@@ -177,7 +99,7 @@ function answerText(value: unknown): string | undefined {
 }
 
 function answerMap(raw: Json): Json | undefined {
-  const answers: Json = {};
+  const answers: Json = Object.create(null);
   for (const [question, value] of Object.entries(raw)) {
     const text = answerText(value);
     if (text === undefined) return undefined;
@@ -194,12 +116,13 @@ export function buildOutput(toolName: string, toolInput: unknown, decision: unkn
   if (decision.behavior === 'deny') {
     return wrap({ behavior: 'deny', message: typeof decision.message === 'string' && decision.message ? decision.message : 'Denied from Agent Tower', interrupt: false });
   }
-  if (decision.behavior === 'answer' && isRecord(decision.answers)) {
+  if (toolName === 'AskUserQuestion' && decision.behavior === 'answer' && isRecord(decision.answers)) {
     const answers = answerMap(decision.answers);
     if (!answers) return undefined;
     return wrap({ behavior: 'allow', updatedInput: { ...original, answers } });
   }
   if (decision.behavior === 'allow') {
+    if (!reviewInput(original) || toolName === 'AskUserQuestion') return undefined;
     return wrap(NEEDS_UPDATED_INPUT.has(toolName) ? { behavior: 'allow', updatedInput: original } : { behavior: 'allow' });
   }
   return undefined;
@@ -227,13 +150,14 @@ async function run(): Promise<void> {
   let token: string;
   try { token = fs.readFileSync(path.join(HOME_DIR, 'token'), 'utf8').trim(); } catch { return finish(); }
   if (!token) return finish();
-  if (!(await collectorProves(token))) return finish();
 
+  const toolInput = parsed.tool_input;
+  if (!isRecord(toolInput) || !reviewInput(toolInput) || (toolName === 'AskUserQuestion' && !Array.isArray(toolInput.questions))) return finish();
   const deadline = Date.now() + WAIT_MS;
   const created = await send('POST', '/requests', token, CONNECT_TIMEOUT_MS, {
-    sessionId: parsed.session_id.slice(0, 200), toolName: toolName.slice(0, 200), toolInput: describableInput(toolName, parsed.tool_input), ttlMs: WAIT_MS,
+    sessionId: parsed.session_id.slice(0, 200), toolName: toolName.slice(0, 200), toolInput, ttlMs: WAIT_MS, reviewVersion: 1,
   });
-  const id = created?.status === 201 && typeof created.json.id === 'string' ? created.json.id : undefined;
+  const id = created?.status === 201 && created.json.reviewVersion === 1 && typeof created.json.id === 'string' ? created.json.id : undefined;
   if (!id) return finish();
 
   openRequest = { id, token };

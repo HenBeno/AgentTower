@@ -6,46 +6,39 @@ import { t } from './i18n.js';
 // Approval UI for sessions started from the widget. Drafts live in `drafts` so a
 // re-render (every snapshot) never loses what the user already picked or typed.
 
-const OTHER = '__other__';
-
-function questionBlock(q, request, drafts, rerender, onDecide) {
-  const draft = drafts.get(request.id) ?? {};
-  const picked = draft[q.question] ?? [];
-  const custom = draft[`${OTHER}${q.question}`] ?? '';
-  const pick = (label) => {
-    const multi = q.multiSelect === true;
-    const current = drafts.get(request.id) ?? {};
-    const prev = current[q.question] ?? [];
-    const next = multi ? (prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label]) : [label];
-    drafts.set(request.id, { ...current, [q.question]: next });
-    // One choice sends immediately. Waiting for "Send answer" is what left the question open in Claude.
-    if (!multi) {
-      const answers = collectAnswers(request, drafts);
-      if (answers) onDecide(request, { behavior: 'answer', answers });
-    }
-    rerender();
+function questionBlock(q, request, index, drafts, refresh) {
+  const key = `${request.id}:q:${index}`;
+  const draft = () => drafts.get(key) ?? { picked: [], custom: '' };
+  const pick = (label, checked) => {
+    const prev = draft();
+    const picked = q.multiSelect ? (checked ? [...prev.picked, label] : prev.picked.filter((item) => item !== label)) : [label];
+    drafts.set(key, { ...prev, picked });
+    refresh();
   };
-  return h('div', { class: 'question' },
+  return h('fieldset', { class: 'question' },
+    h('legend', { class: 'action', dir: 'auto' }, q.question),
     q.header ? h('div', { class: 'q-header', dir: 'auto' }, q.header) : null,
-    h('div', { class: 'action', dir: 'auto' }, q.question),
     q.multiSelect ? h('div', { class: 'q-hint' }, t('pickMore')) : null,
-    h('div', { class: 'q-options' }, q.options.map((o) =>
-      h('button', { class: `opt${picked.includes(o.label) ? ' picked' : ''}`, 'aria-pressed': picked.includes(o.label), dir: 'auto',
-        onclick: (e) => { e.stopPropagation(); pick(o.label); } },
-        h('span', { class: 'opt-label' }, o.label),
-        o.description ? h('span', { class: 'opt-desc', dir: 'auto' }, o.description) : null))),
-    h('input', { class: 'other', type: 'text', placeholder: t('ownAnswer'), value: custom, dir: 'auto', 'data-key': `${request.id}:${q.question}`,
-      onclick: (e) => e.stopPropagation(),
-      oninput: (e) => drafts.set(request.id, { ...(drafts.get(request.id) ?? {}), [`${OTHER}${q.question}`]: e.target.value }) }));
+    h('div', { class: 'q-options' }, q.options.map((o, i) => {
+      const desc = `${key}:desc:${i}`;
+      return h('label', { class: 'opt', dir: 'auto' },
+        h('input', { type: q.multiSelect ? 'checkbox' : 'radio', name: key, checked: draft().picked.includes(o.label), 'data-key': `${key}:pick:${i}`,
+          'aria-label': o.label, 'aria-describedby': o.description ? desc : undefined, onchange: (e) => pick(o.label, e.target.checked) }),
+        h('span', { class: 'opt-copy' },
+          h('span', { class: 'opt-label' }, o.label),
+          o.description ? h('span', { class: 'opt-desc', id: desc, dir: 'auto' }, o.description) : null));
+    })),
+    h('input', { class: 'other', type: 'text', placeholder: t('ownAnswer'), 'aria-label': t('ownAnswer'), maxlength: 500,
+      value: draft().custom, dir: 'auto', 'data-key': key,
+      oninput: (e) => { drafts.set(key, { ...draft(), custom: e.target.value }); refresh(); } }));
 }
 
 /** Answers payload for a question request, or undefined while something is unanswered. */
 export function collectAnswers(request, drafts) {
-  const draft = drafts.get(request.id) ?? {};
-  const answers = {};
-  for (const q of request.questions ?? []) {
-    const typed = (draft[`${OTHER}${q.question}`] ?? '').trim();
-    const picked = draft[q.question] ?? [];
+  const answers = Object.create(null);
+  for (const [i, q] of (request.questions ?? []).entries()) {
+    const { picked = [], custom = '' } = drafts.get(`${request.id}:q:${i}`) ?? {};
+    const typed = custom.trim();
     if (typed) answers[q.question] = typed;
     else if (picked.length > 0) answers[q.question] = q.multiSelect ? picked : picked[0];
     else return undefined;
@@ -125,54 +118,69 @@ function diffBlock(request, { expanded, rerender }) {
     long ? h('button', { class: 'link', onclick: toggle }, open ? t('showLess') : diff.truncated ? t('showCut') : t('showChange')) : null);
 }
 
-const hint = (isTop, key) => (isTop ? h('kbd', {}, key) : null);
+/** The collector publishes a complete JSON-object review, never a truncated one. */
+export function hasExactInput(request) {
+  if (request.kind !== 'permission' || typeof request.review !== 'string' || !request.review) return false;
+  try {
+    const input = JSON.parse(request.review);
+    return input !== null && typeof input === 'object' && !Array.isArray(input);
+  } catch { return false; }
+}
 
-/** A dangerous action needs a second click. Returns true when the decision was sent. */
-export function pressAllow(request, ctx) {
+/** Expansion is a display preference. Availability and danger confirmation are independent. */
+function pressAllow(request, ctx) {
+  if (!hasExactInput(request) || ctx.sending) return;
   if (commandOf(request).tone === 'danger' && !ctx.armed.has(request.id)) {
     ctx.armed.add(request.id);
     ctx.rerender();
     setTimeout(() => { ctx.armed.delete(request.id); ctx.rerender(); }, ARM_TIMEOUT_MS);
-    return false;
+    return;
   }
   ctx.armed.delete(request.id);
   ctx.onDecide(request, { behavior: 'allow' });
-  return true;
 }
 
-function permissionBlock(request, ctx, isTop) {
+function permissionBlock(request, ctx) {
   const cmd = commandOf(request);
   const armed = ctx.armed.has(request.id);
-  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+  const available = hasExactInput(request);
+  const key = `review:${request.id}`;
+  const open = ctx.reviewOverrides.get(request.id) ?? ctx.expandReviewByDefault;
+  const toggle = () => {
+    ctx.reviewOverrides.set(request.id, !open);
+    ctx.armed.delete(request.id);
+    ctx.rerender();
+  };
   return h('div', { class: `approval tone-${cmd.tone}` },
     h('div', { class: 'approval-head' }, badge(cmd), countdown(request)),
-    h('div', { class: 'action', dir: 'auto' }, cmd.action),
+    h('div', { class: 'action approval-preview', dir: 'auto' }, `${t('actionPreview')}: ${cmd.action}`),
     riskLine(request),
     request.diff?.lines?.length ? diffBlock(request, ctx) : commandBlock(request, ctx),
+    available ? h('div', { class: 'review-input' },
+      h('button', { type: 'button', class: 'secondary', 'data-key': key, 'aria-expanded': String(open), onclick: toggle }, t(open ? 'hideReviewInput' : 'reviewInput')),
+      open ? h('pre', { class: 'cmd exact-input', dir: 'ltr', tabindex: 0, 'data-key': `input:${request.id}`, 'aria-label': t('exactInput') }, [h('b', {}, request.toolName), `\n${request.review}`]) : null) : h('div', { class: 'hint' }, t('reviewUnavailable')),
     h('div', { class: 'approval-actions' },
-      h('button', { class: `primary tone-${cmd.tone}${armed ? ' armed' : ''}`, onclick: stop(() => pressAllow(request, ctx)) },
-        armed ? t('confirm') : cmd.allowLabel, hint(isTop, 'Y')),
-      h('button', { class: 'secondary', onclick: stop(() => ctx.onDecide(request, { behavior: 'deny' })) }, t('deny'), hint(isTop, 'N'))));
+      available ? h('button', { type: 'button', class: `primary tone-${cmd.tone}${armed ? ' armed' : ''}`, disabled: ctx.sending,
+        'data-key': `allow:${request.id}`, onclick: () => pressAllow(request, ctx) }, armed ? t('confirm') : t('allow')) : null,
+      h('button', { type: 'button', class: 'secondary', disabled: ctx.sending, onclick: () => ctx.onDecide(request, { behavior: 'deny' }) }, t('deny'))));
 }
 
 export function approvalBlock(request, ctx) {
-  const isTop = request.id === ctx.topId;
-  if (request.kind === 'permission') return permissionBlock(request, ctx, isTop);
-  const { drafts, rerender, onDecide } = ctx;
-  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
-  const answers = collectAnswers(request, drafts);
+  if (request.kind === 'permission') return permissionBlock(request, ctx);
+  const { drafts, onDecide, sending } = ctx;
+  const send = h('button', { type: 'button', class: 'primary tone-ask', disabled: sending || !collectAnswers(request, drafts),
+    onclick: () => { const answers = collectAnswers(request, drafts); if (answers) onDecide(request, { behavior: 'answer', answers }); } }, t('send'));
+  const refresh = () => { send.disabled = sending || !collectAnswers(request, drafts); };
   return h('div', { class: 'approval tone-ask' },
     h('div', { class: 'approval-head' }, badge(commandOf(request)), countdown(request)),
-    (request.questions ?? []).map((q) => questionBlock(q, request, drafts, rerender, onDecide)),
-    h('div', { class: 'approval-actions' },
-      h('button', { class: 'primary tone-ask', disabled: answers ? undefined : true, title: answers ? undefined : t('ownAnswer'),
-        onclick: stop(() => answers && onDecide(request, { behavior: 'answer', answers })) }, t('send')),
-      h('button', { class: 'secondary', onclick: stop(() => onDecide(request, { behavior: 'deny', message: 'The user declined to answer' })) }, t('skip'))));
+    (request.questions ?? []).map((q, i) => questionBlock(q, request, i, drafts, refresh)),
+    h('div', { class: 'approval-actions' }, send,
+      h('button', { type: 'button', class: 'secondary', disabled: sending, onclick: () => onDecide(request, { behavior: 'deny', message: 'The user declined to answer' }) }, t('skip'))));
 }
 
 export function runBanner(run, { onStop, onDismiss }) {
-  const text = run.status === 'failed' ? `${t('failedPrefix')}: ${run.title}${run.error ? ` (${run.error})` : ''}` : `${t('starting')}: ${run.title}`;
-  return h('div', { class: `run-banner ${run.status}` }, h('span', { dir: 'auto' }, text),
+  const text = run.status === 'failed' ? `${t('failedPrefix')}: ${run.title}` : `${t('starting')}: ${run.title}`;
+  return h('div', { class: `run-banner ${run.status}`, role: run.status === 'failed' ? 'alert' : 'status' }, h('span', { dir: 'auto' }, text),
     run.status === 'failed' ? h('button', { onclick: () => onDismiss(run.id) }, t('dismiss')) : h('button', { onclick: () => onStop(run.id) }, t('stop')));
 }
 

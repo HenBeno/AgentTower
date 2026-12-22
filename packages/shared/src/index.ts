@@ -13,3 +13,5 @@ export { estimateCost, priceFor, sumUsage } from './pricing';
 export type { UsageTokens } from './pricing';
 export { EMPTY_STATS, KEEP_DAYS, commandLabel, dayKey, parseStats, recordEvent, recordUsage } from './daily-stats';
 export type { DailyStats, DayStats } from './daily-stats';
+export { reviewInput } from './review-input';
+export { collectorHealthy, collectorJson, openCollector } from './collector-client';

@@ -18,6 +18,7 @@ export interface NewRequest {
   summary: string;
   questions?: Question[];
   detail?: string;
+  review?: string;
   risk?: { reason: string };
   expiresAt?: number;
   command?: CommandInfo;
@@ -51,6 +52,7 @@ export class RequestBroker {
       toolName: input.toolName,
       summary: input.summary.slice(0, MAX_SUMMARY),
       ...(input.questions ? { questions: input.questions } : {}),
+      ...(input.review ? { review: input.review } : {}),
       ...(input.detail ? { detail: input.detail.slice(0, MAX_DETAIL) } : {}),
       ...(input.risk ? { risk: input.risk } : {}),
       ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
@@ -89,6 +91,10 @@ export class RequestBroker {
     const request = this.requests.get(id);
     if (!request) return { ok: false, reason: 'not_found' };
     if (request.status !== 'pending') return { ok: false, reason: 'already_handled', status: request.status };
+    if (request.expiresAt !== undefined && now >= request.expiresAt) {
+      this.cancel(id, now);
+      return { ok: false, reason: 'already_handled', status: 'cancelled' };
+    }
     const invalid = this.validate(request, decision);
     if (invalid) return { ok: false, reason: 'invalid', message: invalid };
     const status: RequestStatus = decision.behavior === 'allow' ? 'allowed' : decision.behavior === 'deny' ? 'denied' : 'answered';
@@ -157,7 +163,8 @@ export class RequestBroker {
   }
 
   private settle(request: ApprovalRequest, status: RequestStatus, decision: Decision | undefined, now: number): DecideResult {
-    const next: ApprovalRequest = { ...request, status, decidedAt: now };
+    const { review: _review, detail: _detail, diff: _diff, ...rest } = request;
+    const next: ApprovalRequest = { ...rest, status, decidedAt: now };
     this.requests.set(request.id, next);
     if (decision) this.decisions.set(request.id, decision);
     for (const waiter of [...(this.waiters.get(request.id) ?? [])]) waiter(next, decision);
@@ -166,14 +173,20 @@ export class RequestBroker {
   }
 
   private validate(request: ApprovalRequest, decision: Decision): string | undefined {
-    if (request.kind === 'permission') return decision.behavior === 'answer' ? 'this request needs allow or deny' : undefined;
+    if (request.kind === 'permission') {
+      if (decision.behavior === 'answer') return 'this request needs allow or deny';
+      if (decision.behavior === 'allow' && !request.review) return 'complete tool input is required';
+      return undefined;
+    }
     if (decision.behavior === 'allow') return 'a question needs an answer or deny';
     if (decision.behavior === 'deny') return undefined;
-    const known = new Set((request.questions ?? []).map((q) => q.question));
+    const known = new Map((request.questions ?? []).map((q) => [q.question, q]));
     for (const [question, answer] of Object.entries(decision.answers)) {
-      if (!known.has(question)) return 'answer for an unknown question';
+      const q = known.get(question);
+      if (!q) return 'answer for an unknown question';
+      if (Array.isArray(answer) && (!q.multiSelect || new Set(answer).size !== answer.length || answer.some((v) => !q.options.some((o) => o.label === v)))) return 'invalid selection';
       const values = Array.isArray(answer) ? answer : [answer];
-      if (values.some((v) => typeof v !== 'string' || v.length > MAX_ANSWER_CHARS)) return 'invalid answer';
+      if (values.length === 0 || values.some((v) => typeof v !== 'string' || !v.trim() || v.length > MAX_ANSWER_CHARS)) return 'invalid answer';
     }
     return Object.keys(decision.answers).length === known.size ? undefined : 'every question needs an answer';
   }
@@ -190,12 +203,17 @@ export function parseQuestions(raw: unknown): Question[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_QUESTIONS) return undefined;
   const out: Question[] = [];
   for (const q of raw) {
-    if (!isRecord(q) || typeof q.question !== 'string' || !Array.isArray(q.options) || q.options.length > MAX_OPTIONS) return undefined;
-    const options = q.options.filter(isRecord).filter((o) => typeof o.label === 'string').map((o) => ({
-      label: String(o.label).slice(0, 120),
-      ...(typeof o.description === 'string' ? { description: o.description.slice(0, 240) } : {}),
-    }));
-    out.push({ question: q.question.slice(0, 400), ...(typeof q.header === 'string' ? { header: q.header.slice(0, 24) } : {}), options, multiSelect: q.multiSelect === true });
+    if (!isRecord(q) || typeof q.question !== 'string' || !q.question.trim() || q.question.length > 400 || out.some((item) => item.question === q.question)
+      || (q.header !== undefined && (typeof q.header !== 'string' || q.header.length > 24))
+      || (q.multiSelect !== undefined && typeof q.multiSelect !== 'boolean')
+      || !Array.isArray(q.options) || q.options.length === 0 || q.options.length > MAX_OPTIONS) return undefined;
+    const options: Question['options'] = [];
+    for (const o of q.options) {
+      if (!isRecord(o) || typeof o.label !== 'string' || !o.label.trim() || o.label.length > 120 || options.some((option) => option.label === o.label)
+        || (o.description !== undefined && (typeof o.description !== 'string' || o.description.length > 240))) return undefined;
+      options.push({ label: o.label, ...(typeof o.description === 'string' ? { description: o.description } : {}) });
+    }
+    out.push({ question: q.question, ...(typeof q.header === 'string' ? { header: q.header } : {}), options, multiSelect: q.multiSelect === true });
   }
   return out;
 }
@@ -205,7 +223,7 @@ export function parseDecision(raw: unknown): Decision | undefined {
   if (raw.behavior === 'allow') return { behavior: 'allow' };
   if (raw.behavior === 'deny') return { behavior: 'deny', ...(typeof raw.message === 'string' ? { message: raw.message.slice(0, 500) } : {}) };
   if (raw.behavior === 'answer' && isRecord(raw.answers)) {
-    const answers: Record<string, string | string[]> = {};
+    const answers: Record<string, string | string[]> = Object.create(null);
     for (const [k, v] of Object.entries(raw.answers)) {
       if (typeof v === 'string') answers[k] = v;
       else if (Array.isArray(v) && v.every((x) => typeof x === 'string')) answers[k] = v as string[];

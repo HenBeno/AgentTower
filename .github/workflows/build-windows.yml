@@ -1,22 +1,55 @@
 name: Build Windows installer
 
-# Builds the installer on a GitHub-hosted runner. It does not publish a release.
-# Signing is added after SignPath Foundation accepts the project.
+# A branch build is a QA artifact only. A version tag requires signing and records provenance.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run dist:win
-      - uses: actions/upload-artifact@v4
+      - run: npm test
+      - run: node scripts/check-electron-release.js
+      - if: github.ref_type != 'tag'
+        run: npm run dist:win
+      - name: Build and verify signed installer
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          PUBLISHER_THUMBPRINT: ${{ vars.WINDOWS_PUBLISHER_THUMBPRINT }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF -cne "refs/tags/v$version") { throw 'Tag does not match app version' }
+          if (!$env:WIN_CSC_LINK -or $env:PUBLISHER_THUMBPRINT -notmatch '^[0-9A-Fa-f]{40}$') { throw 'Configure Windows code signing before building a release' }
+          npm run dist:win
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $files = @(Get-ChildItem release/installers -Filter *.exe -File)
+          if ($files.Count -ne 1) { throw 'Expected exactly one installer' }
+          $sig = Get-AuthenticodeSignature $files[0].FullName
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Thumbprint -ne $env:PUBLISHER_THUMBPRINT -or !$sig.TimeStamperCertificate) {
+            throw 'Installer signature, publisher or timestamp was not verified'
+          }
+      - name: Attest the signed installer
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        with:
+          subject-path: release/installers/*.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Agent-Tower-Setup-windows
           path: release/installers/*.exe

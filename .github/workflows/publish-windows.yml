@@ -1,54 +1,51 @@
 name: Publish Windows release
 
-# Publishes an installer already built by "Build Windows installer".
-# The file stays on GitHub; this job does not depend on a local download.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Actions run that uploaded Agent-Tower-Setup-windows
+        description: Successful signed Build Windows installer run for this version tag
         required: true
-        default: "50314762995"
+        type: string
 
 permissions:
   actions: read
+  attestations: read
   contents: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Match the build to the selected version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .conclusion == "success" and .event == "workflow_dispatch" and .head_sha == $sha
+              and .path == ".github/workflows/build-windows.yml" and .head_repository.full_name == $repo'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Agent-Tower-Setup-windows
           path: installer
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
-      - name: Write release notes
-        run: |
-          cat > notes.md << 'EOF'
-          Agent Tower 0.1.0 is an always-on-top window for Claude Code sessions.
-
-          This Windows installer is not code-signed yet. SmartScreen may offer "More info" then "Run anyway". Smart App Control can block the file with no bypass. A signed build follows only if SignPath Foundation accepts the project.
-
-          There is no macOS disk image in this release.
-
-          ## Code signing policy
-
-          Free code signing provided by SignPath.io, certificate by SignPath Foundation.
-
-          Hen Benoish (https://github.com/HenBeno) is the maintainer: the person who commits, reviews, and approves each signing request.
-
-          This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
-
-          The installer in this release was built on a GitHub-hosted runner by the Build Windows installer workflow. Its product name is Agent Tower and its product version is 0.1.0.
-          EOF
-      - name: Publish
+      - name: Verify provenance and publish the exact installer
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          ls -l installer
-          gh release create v0.1.0 installer/*.exe \
-            --repo "${{ github.repository }}" \
-            --title "Agent Tower 0.1.0" \
-            --notes-file notes.md
+          shopt -s nullglob
+          files=(installer/*)
+          [[ ${#files[@]} -eq 1 && -f "${files[0]}" && ! -L "${files[0]}" ]]
+          tag=${GITHUB_REF#refs/tags/}
+          [[ "${files[0]}" == "installer/Agent-Tower-Setup-${tag#v}-win-x64.exe" ]]
+          gh attestation verify "${files[0]}" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-windows.yml" \
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          gh release create "$tag" "${files[0]}" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Agent Tower $tag" --notes 'Windows x64 installer. The build verified the Authenticode publisher and timestamp. Build provenance is available through GitHub artifact attestations.'

@@ -1,12 +1,36 @@
 'use strict';
-// Electron shell: a thin always-on-top wrapper around the web UI served by the collector.
-const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, screen } = require('electron');
-const fs = require('node:fs');
+// Electron shell: packaged UI with an authenticated collector bridge.
+const { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, nativeImage, protocol, screen } = require('electron');
+const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { DEFAULT_SIZE, initialBounds, save, usableFullBounds } = require('./window-state');
+const { DEFAULT_SIZE, FULL_MIN, initialBounds, save, usableFullBounds } = require('./window-state');
 const { LANGUAGE_CHOICES, OPACITY_CHOICES, loadPrefs, savePrefs } = require('./prefs');
 const setup = require('./setup');
+const { createService } = require('./service');
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'tower', privileges: { standard: true, secure: true } }]);
+const UI_URL = 'tower://widget/ui/index.html';
+const WEB_DIR = path.join(__dirname, '../web');
+const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+
+function pageUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'tower:' && url.host === 'widget' && !url.username && !url.password ? url : undefined;
+  } catch { return undefined; }
+}
+
+function servePage() {
+  protocol.handle('tower', async (request) => {
+    const url = pageUrl(request.url);
+    const asset = url && /^\/ui\/([a-z][a-z0-9-]*\.(html|js|css))$/.exec(url.pathname);
+    if (!asset || request.method !== 'GET') return new Response(null, { status: 404 });
+    try {
+      return new Response(await fs.readFile(path.join(WEB_DIR, asset[1])), { headers: { 'Content-Type': `${MIME[asset[2]]}; charset=utf-8` } });
+    } catch { return new Response(null, { status: 404 }); }
+  });
+}
 
 const IS_MAC = process.platform === 'darwin';
 
@@ -29,24 +53,15 @@ let idleTimer;
 let lastActivity; // undefined until the page reports, so Hide when idle does not guess
 
 let win;
-let collectorReady = false;
+let streamWatch;
 let tray;
 let rebuildTrayMenu = () => {};
 let trayHasIcon = false; // Electron has no Tray.getImage(), so remember whether the icon file loaded
 let quitting = false;
 let saveTimer;
 
-function readToken() {
-  try {
-    return fs.readFileSync(path.join(homeDir, 'token'), 'utf8').trim();
-  } catch {
-    return '';
-  }
-}
-
 // The page picks a mode; the window follows. Sizes are kept anchored to the window's top-right corner.
 const MODE_SIZES = { strip: { width: 64 }, mini: { width: 300, height: 40 } };
-const FULL_MIN = { width: 64, height: 120 };
 let mode = 'full';
 let fullSize;
 
@@ -69,8 +84,8 @@ function createWindow() {
   const bounds = initialBounds(stateFile, screen);
   win = new BrowserWindow({
     ...bounds,
-    minWidth: 64,
-    minHeight: 120,
+    minWidth: FULL_MIN.width,
+    minHeight: FULL_MIN.height,
     frame: false,
     transparent: false,
     backgroundColor: '#16181d',
@@ -90,13 +105,14 @@ function createWindow() {
   win.setAlwaysOnTop(true, 'floating');
   if (IS_MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
-  const origin = `http://127.0.0.1:${port}`;
-  // The token goes to the page only after ensureCollector proved this listener is ours.
-  win.loadURL(uiUrl());
-  win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(`${origin}/ui`)) event.preventDefault();
+  win.webContents.on('will-frame-navigate', (event) => event.preventDefault());
+  win.webContents.on('will-redirect', (event) => event.preventDefault());
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) streamWatch?.abort();
   });
+  win.webContents.on('render-process-gone', () => streamWatch?.abort());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  void win.loadURL(uiUrl());
   win.once('ready-to-show', () => win.showInactive());
 
   const persist = () => {
@@ -162,9 +178,8 @@ function setPrefs(next) {
 
 /** The page URL, carrying the manual language choice (if any) for i18n.js to read. */
 function uiUrl() {
-  const origin = `http://127.0.0.1:${port}`;
   const lang = prefs.language === 'auto' ? '' : `?lang=${prefs.language}`;
-  return collectorReady ? `${origin}/ui${lang}#token=${readToken()}` : `${origin}/ui${lang}`;
+  return `${UI_URL}${lang}`;
 }
 
 const LANGUAGE_LABELS = { auto: 'Automatic (system)', he: 'עברית', en: 'English' };
@@ -246,25 +261,45 @@ async function firstRunSetup() {
 
 app.whenReady().then(async () => {
   if (DISCONNECT_ONLY) return;
-  collectorReady = await setup.ensureCollector(port); // creates the token the window needs
+  servePage();
+  const service = createService(port, homeDir);
+  const trusted = (event) => {
+    const frame = event.senderFrame;
+    return Boolean(win && event.sender === win.webContents && frame && frame === win.webContents.mainFrame && pageUrl(frame.url)?.pathname === '/ui/index.html');
+  };
+  ipcMain.handle('agent-tower:request', (event, route, method, body) => trusted(event) ? service.call(route, method, body) : { status: 403, json: {} });
+  ipcMain.on('agent-tower:watch', (event) => {
+    if (!trusted(event)) return;
+    streamWatch?.abort();
+    const watch = new AbortController();
+    streamWatch = watch;
+    void service.stream(watch.signal, (state) => {
+      if (!watch.signal.aborted && trusted(event)) event.senderFrame.send('agent-tower:snapshot', state);
+    });
+  });
+  ipcMain.on('agent-tower:hide', (event) => { if (trusted(event)) win.hide(); });
+  ipcMain.on('agent-tower:mode', (event, next) => { if (trusted(event)) applyMode(next); });
+  ipcMain.on('agent-tower:connect', async (event) => {
+    if (!trusted(event)) return;
+    try {
+      setPrefs({ setupDeclined: false });
+      await setup.connectFlow({ ask: true, force: true });
+      rebuildTrayMenu();
+    } catch (error) { dialog.showErrorBox('Agent Tower setup failed', error.message); }
+  });
+  ipcMain.on('agent-tower:activity', (event, activity) => { if (trusted(event)) onActivity(activity); });
+  // Even if startup fails, the bundled window can show a disconnected state.
+  void setup.ensureCollector(port).catch(() => false);
   createWindow();
   win.setOpacity(prefs.opacity);
   createTray();
-  app.dock?.hide(); // no Dock icon, no Cmd+Tab entry (after the window is configured)
-  ipcMain.on('agent-tower:hide', () => win.hide());
-  ipcMain.on('agent-tower:mode', (_event, next) => applyMode(next));
-  ipcMain.on('agent-tower:connect', async () => {
-    setPrefs({ setupDeclined: false });
-    await setup.connectFlow({ ask: true, force: true });
-    rebuildTrayMenu();
-  });
-  ipcMain.on('agent-tower:activity', (_event, activity) => onActivity(activity));
+  app.dock?.hide();
   globalShortcut.register(SHOW_SHORTCUT, showOrHideFocused); // false when taken by another app: the tray still works
   screen.on('display-removed', () => win.setBounds(initialBounds(stateFile, screen)));
   await firstRunSetup().catch((error) => dialog.showErrorBox('Agent Tower setup failed', error.message));
   rebuildTrayMenu(); // reflect the connection made (or declined) above
 });
 
-app.on('before-quit', () => { quitting = true; setup.stopCollector(); });
+app.on('before-quit', () => { quitting = true; streamWatch?.abort(); setup.stopCollector(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', (event) => event.preventDefault()); // stay alive in the menu bar
