@@ -1,4 +1,4 @@
-import { refreshCountdowns, runBanner } from './approval.js';
+import { hasExactInput, refreshCountdowns, runBanner } from './approval.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { logo } from './logo.js';
@@ -12,6 +12,7 @@ import { newSessionForm } from './new-session.js';
 
 const TOKEN_KEY = 'agent-tower-token';
 const MUTE_KEY = 'agent-tower-muted';
+const EXPAND_REVIEW_KEY = 'agent-tower-expand-review';
 const TICK_MS = 15000;
 const app = document.getElementById('app');
 
@@ -29,6 +30,9 @@ const lastStatus = new Map();
 const drafts = new Map();
 const armed = new Set();
 const expanded = new Set();
+const reviewOverrides = new Map();
+let expandReviewByDefault = localStorage.getItem(EXPAND_REVIEW_KEY) === '1';
+let settingsOpen = false;
 const sending = new Set();
 let starting = false;
 let submittedRun;
@@ -101,7 +105,10 @@ function actionable(request) {
 }
 
 async function decide(request, decision) {
-  if (!ui.connected || sending.has(request.id) || !actionable(request)) return;
+  const current = ui.requests.find((item) => item.id === request.id);
+  if (!ui.connected || sending.has(request.id) || !current || !actionable(current)) return;
+  if (decision.behavior === 'allow' && (!hasExactInput(current) || current.review !== request.review ||
+    current.toolName !== request.toolName || current.sessionId !== request.sessionId)) return;
   sending.add(request.id);
   render();
   try {
@@ -308,18 +315,35 @@ function header(visible) {
     waiting > 0 ? h('span', { class: 'need-pill' }, `${waiting} ${t('waiting')}`) : null,
     h('span', { class: 'spacer' }),
     ui.connected ? statsButton() : null,
+    ui.mode === 'full' ? h('button', { type: 'button', class: 'icon-btn', title: t('settings'), 'aria-label': t('settings'),
+      'aria-expanded': String(settingsOpen), 'aria-controls': settingsOpen ? 'widget-settings' : undefined, 'data-key': 'settings',
+      onclick: () => { settingsOpen = !settingsOpen; render(); } }, icon('system', 15)) : null,
     headerButton(ui.muted ? 'volume-off' : 'volume', ui.muted ? t('soundOff') : t('soundOn'), toggleMute, 'full-only'),
     ...modeButtons(),
     shell() ? headerButton('x', t('closeTray'), () => shell().hide()) : null);
+}
+
+function settingsPanel() {
+  return h('section', { class: 'widget-settings', id: 'widget-settings', 'aria-label': t('settings') },
+    h('label', {}, h('input', { type: 'checkbox', checked: expandReviewByDefault, 'data-key': 'expand-review-default',
+      onchange: (e) => {
+        expandReviewByDefault = e.target.checked;
+        localStorage.setItem(EXPAND_REVIEW_KEY, expandReviewByDefault ? '1' : '0');
+        reviewOverrides.clear();
+        armed.clear();
+        render();
+      } }), t('expandReviewDefault')));
 }
 
 function render() {
   const active = document.activeElement?.getAttribute?.('data-key');
   const caret = document.activeElement?.selectionStart;
   const scroll = app.querySelector('main, .detail-scroll, .detail')?.scrollTop ?? 0; // redraws replace the list; keep the user's place
+  const inputScroll = new Map([...app.querySelectorAll('.exact-input')].map((el) => [el.dataset.key, el.scrollTop]));
   draw();
   const scroller = app.querySelector('main, .detail-scroll, .detail');
   if (scroller) scroller.scrollTop = scroll;
+  for (const el of app.querySelectorAll('.exact-input')) el.scrollTop = inputScroll.get(el.dataset.key) ?? 0;
   if (active) {
     const el = document.querySelector(`[data-key="${CSS.escape(active)}"]`);
     if (el) { el.focus(); if (caret !== undefined && caret !== null && el.setSelectionRange) el.setSelectionRange(caret, caret); }
@@ -351,7 +375,7 @@ function draw() {
   const selected = visible.find((s) => s.id === ui.selected);
   if (ui.mode === 'mini') { app.replaceChildren(header(visible)); return; }
   const requestFor = (s) => pending.find((r) => r.sessionId === s.id);
-  const approvalFor = (request) => ({ drafts, armed, expanded, rerender: render, onDecide: decide, sending: sending.has(request?.id) });
+  const approvalFor = (request) => ({ drafts, armed, expanded, reviewOverrides, expandReviewByDefault, rerender: render, onDecide: decide, sending: sending.has(request?.id) });
   let body;
   if (ui.mode === 'strip') body = strip(visible, { onOpen: (id) => { setMode('full'); open(id); } });
   else if (!ui.connected) body = h('main', {}, problems().map(diagBanner), ui.checkedConnection ? null : emptyState(t('connecting')));
@@ -378,7 +402,8 @@ function draw() {
         ? emptyState(t('emptyTitle'), t('emptySub')) : live.map(cardFor),
       footer({ finished: visible.filter((s) => s.status === 'done'), hidden: ui.sessions.filter((s) => s.hidden), open: ui.footerOpen, onToggle: toggleFooter, onRestore: restore, cardFor }));
   }
-  app.replaceChildren(header(visible), body);
+  const settings = ui.mode === 'full' && settingsOpen ? [settingsPanel()] : [];
+  app.replaceChildren(header(visible), ...settings, body);
 }
 
 if (hasTransport) {
@@ -389,7 +414,7 @@ if (hasTransport) {
       ui.requests = requests;
       ui.runs = runs;
       syncLaunch();
-      for (const key of expanded) if (key.startsWith('review:') && !requests.some((r) => r.status === 'pending' && `review:${r.id}` === key)) expanded.delete(key);
+      for (const id of reviewOverrides.keys()) if (!requests.some((r) => r.id === id && actionable(r))) reviewOverrides.delete(id);
       refreshTargets();
       refreshStats();
       const id = ui.selected;
@@ -403,7 +428,8 @@ if (hasTransport) {
       ui.checkedConnection = true;
       if (connected) refreshDiagnostics();
       else {
-        armed.clear(); expanded.clear();
+        ui.requests = [];
+        armed.clear(); expanded.clear(); reviewOverrides.clear();
         if (submittedRun) { submittedRun = undefined; ui.startError = t('startFailed'); }
       }
       render();

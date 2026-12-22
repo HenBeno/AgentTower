@@ -66,7 +66,7 @@ The clip is a sample board, not a recording of a private session. [Watch the sam
 | You need to… | What you do |
 | --- | --- |
 | See every session | The board lists working, waiting, idle, failed, and finished sessions. The header shows how many are live and how many are waiting on you. |
-| Allow or refuse a command | Open **Review exact tool input** before choosing **Allow**. Use **Tab**, then **Enter** or **Space**, to activate a button. If the full input is unavailable, approve in Claude Code instead. |
+| Allow or refuse a command | The card starts with a preview. Choose **Show full input** to inspect the exact input, or turn on **Show full approval input by default** in **Settings**. If the full input is unavailable, review the action in Claude Code instead. Use **Tab**, then **Enter** or **Space**, to activate a button. |
 | Review an edit before it lands | Edit and write requests show the file, with removed lines in red and added lines in green. |
 | Answer a question | Multiple choice, or your own text, sent back to that session. |
 | See progress | A bar appears only when the session reports real task counts. |
@@ -246,7 +246,7 @@ https://github.com/user-attachments/assets/67e556a3-534a-427b-905d-1ff1e8c7bf1e
 | מה תרצו לעשות | איך עושים את זה |
 | --- | --- |
 | לראות את כל הסשנים | הלוח מציג סשנים שעובדים, ממתינים, לא פעילים, נכשלו או הסתיימו. הכותרת מראה כמה פעילים וכמה מחכים לתשובה. |
-| לאשר או לדחות פקודה | פתחו את הקלט המלא של הכלי לפני אישור. אפשר לעבור בין הכפתורים עם **Tab** ולהפעיל אותם עם **Enter** או **Space**. אם הקלט המלא אינו זמין, אשרו ב-Claude Code. |
+| לאשר או לדחות פקודה | הכרטיס נפתח בתצוגה מקדימה. בחרו **הצג קלט מלא** כדי לבדוק את הקלט המדויק, או הפעילו **הצגת הקלט המלא באישורים כברירת מחדל** ב**הגדרות**. אם הקלט המלא אינו זמין, בדקו את הפעולה ב-Claude Code. אפשר לעבור בין הכפתורים עם **Tab** ולהפעיל אותם עם **Enter** או **Space**. |
 | לבדוק עריכה לפני אישור | בקשת עריכה או כתיבה מציגה את הקובץ, עם שורות שהוסרו באדום ושורות שנוספו בירוק. |
 | לענות על שאלה | אפשר לבחור תשובה מהרשימה או לכתוב תשובה חופשית. התשובה נשלחת לסשן המתאים. |
 | לעקוב אחר התקדמות | פס התקדמות מופיע רק כשהסשן מדווח על מספר המשימות בפועל. |

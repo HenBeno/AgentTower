@@ -118,9 +118,18 @@ function diffBlock(request, { expanded, rerender }) {
     long ? h('button', { class: 'link', onclick: toggle }, open ? t('showLess') : diff.truncated ? t('showCut') : t('showChange')) : null);
 }
 
-/** An unavailable or unreviewed input can never be submitted from this view. */
+/** The collector publishes a complete JSON-object review, never a truncated one. */
+export function hasExactInput(request) {
+  if (request.kind !== 'permission' || typeof request.review !== 'string' || !request.review) return false;
+  try {
+    const input = JSON.parse(request.review);
+    return input !== null && typeof input === 'object' && !Array.isArray(input);
+  } catch { return false; }
+}
+
+/** Expansion is a display preference. Availability and danger confirmation are independent. */
 function pressAllow(request, ctx) {
-  if (!request.review || !ctx.expanded.has(`review:${request.id}`)) return;
+  if (!hasExactInput(request) || ctx.sending) return;
   if (commandOf(request).tone === 'danger' && !ctx.armed.has(request.id)) {
     ctx.armed.add(request.id);
     ctx.rerender();
@@ -134,24 +143,25 @@ function pressAllow(request, ctx) {
 function permissionBlock(request, ctx) {
   const cmd = commandOf(request);
   const armed = ctx.armed.has(request.id);
+  const available = hasExactInput(request);
   const key = `review:${request.id}`;
-  const reviewed = ctx.expanded.has(key);
+  const open = ctx.reviewOverrides.get(request.id) ?? ctx.expandReviewByDefault;
   const toggle = () => {
-    if (reviewed) { ctx.expanded.delete(key); ctx.armed.delete(request.id); }
-    else ctx.expanded.add(key);
+    ctx.reviewOverrides.set(request.id, !open);
+    ctx.armed.delete(request.id);
     ctx.rerender();
   };
   return h('div', { class: `approval tone-${cmd.tone}` },
     h('div', { class: 'approval-head' }, badge(cmd), countdown(request)),
-    h('div', { class: 'action', dir: 'auto' }, cmd.action),
+    h('div', { class: 'action approval-preview', dir: 'auto' }, `${t('actionPreview')}: ${cmd.action}`),
     riskLine(request),
     request.diff?.lines?.length ? diffBlock(request, ctx) : commandBlock(request, ctx),
-    request.review ? h('div', { class: 'review-input' },
-      h('button', { type: 'button', class: 'secondary', 'data-key': key, 'aria-expanded': String(reviewed), onclick: toggle }, t('reviewInput')),
-      reviewed ? h('pre', { class: 'cmd', dir: 'ltr' }, [h('b', {}, request.toolName), `\n${request.review}`]) : null) : h('div', { class: 'hint' }, t('reviewUnavailable')),
+    available ? h('div', { class: 'review-input' },
+      h('button', { type: 'button', class: 'secondary', 'data-key': key, 'aria-expanded': String(open), onclick: toggle }, t(open ? 'hideReviewInput' : 'reviewInput')),
+      open ? h('pre', { class: 'cmd exact-input', dir: 'ltr', tabindex: 0, 'data-key': `input:${request.id}`, 'aria-label': t('exactInput') }, [h('b', {}, request.toolName), `\n${request.review}`]) : null) : h('div', { class: 'hint' }, t('reviewUnavailable')),
     h('div', { class: 'approval-actions' },
-      request.review ? h('button', { type: 'button', class: `primary tone-${cmd.tone}${armed ? ' armed' : ''}`, disabled: !reviewed || ctx.sending,
-        'data-key': `allow:${request.id}`, onclick: () => pressAllow(request, ctx) }, armed ? t('confirm') : cmd.allowLabel) : null,
+      available ? h('button', { type: 'button', class: `primary tone-${cmd.tone}${armed ? ' armed' : ''}`, disabled: ctx.sending,
+        'data-key': `allow:${request.id}`, onclick: () => pressAllow(request, ctx) }, armed ? t('confirm') : t('allow')) : null,
       h('button', { type: 'button', class: 'secondary', disabled: ctx.sending, onclick: () => ctx.onDecide(request, { behavior: 'deny' }) }, t('deny'))));
 }
 
