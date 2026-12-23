@@ -18,7 +18,7 @@ Download a build, or build it from source. The Windows file in [release 0.1.0](h
 | Platform | Download |
 | --- | --- |
 | Windows 10/11, 64-bit | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
-| macOS, Apple Silicon and Intel | Not in this release. Build the disk image on a Mac with the commands below. |
+| macOS, Apple Silicon and Intel | [v0.1.1-rc.1 preview](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.1-rc.1): `Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` (Apple Silicon) or `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` (Intel). Preview build, not notarized — Gatekeeper may warn on first launch. |
 
 To build from source you need Git and Node.js 22.12 or newer:
 
@@ -194,7 +194,7 @@ Agent Tower is released under the [MIT license](LICENSE).
 | מערכת | הורדה |
 | --- | --- |
 | Windows 10/11, ‏64 ביט | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
-| macOS, ‏Apple Silicon ו-Intel | אין מתקין בגרסה הזו. אפשר לבנות קובץ התקנה על Mac באמצעות הפקודות הבאות. |
+| macOS, ‏Apple Silicon ו-Intel | [תצוגה מקדימה v0.1.1-rc.1](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.1-rc.1): ‏`Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` ל-Apple Silicon או `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` ל-Intel. גרסת preview שלא עברה נוטריזציה — Gatekeeper עלול להזהיר בהפעלה הראשונה. |
 
 לבנייה מהקוד צריך Git ו-Node.js בגרסה 20 ומעלה:
 
