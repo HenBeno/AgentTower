@@ -13,18 +13,18 @@ Agent Tower is an always-on-top window for [Claude Code](https://docs.anthropic.
 
 ## Install
 
-Download a build, or build it from source. The Windows file in [release 0.1.0](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.0) is not code-signed yet. The [Code signing policy](#code-signing-policy) describes how a signed build will be produced. Until that signature exists, Windows may block the file.
+Download a build, or build it from source. The Windows file in [release 0.1.0](https://github.com/HenBeno/AgentTower/releases/tag/v0.1.0) is not code-signed yet. The [Code signing policy](#code-signing-policy) describes how a signed build will be produced. Until that signature exists, Windows may block the file.
 
 | Platform | Download |
 | --- | --- |
-| Windows 10/11, 64-bit | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
-| macOS, Apple Silicon and Intel | [v0.1.1-rc.1 preview](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.1-rc.1): `Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` (Apple Silicon) or `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` (Intel). Preview build, not notarized — Gatekeeper may warn on first launch. |
+| Windows 10/11, 64-bit | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/AgentTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
+| macOS, Apple Silicon and Intel | [v0.1.1-rc.1 preview](https://github.com/HenBeno/AgentTower/releases/tag/v0.1.1-rc.1): `Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` (Apple Silicon) or `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` (Intel). Preview build, not notarized — Gatekeeper may warn on first launch. |
 
 To build from source you need Git and Node.js 22.12 or newer:
 
 ```bash
-git clone https://github.com/HenBeno/ClaudeTower.git
-cd ClaudeTower
+git clone https://github.com/HenBeno/AgentTower.git
+cd AgentTower
 npm ci
 npm test
 npm run dist:win    # Windows: release/installers/Agent-Tower-Setup-<version>-win-x64.exe
@@ -189,20 +189,20 @@ Agent Tower is released under the [MIT license](LICENSE).
 
 ### התקנה
 
-אפשר להוריד גרסה מוכנה או לבנות מהקוד. המתקין ל-Windows ב[גרסה 0.1.0](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.0) עדיין לא חתום. עד שיופץ מתקין חתום, Windows עשוי לחסום אותו. לפרטים ראו את [מדיניות החתימה](#מדיניות-חתימה).
+אפשר להוריד גרסה מוכנה או לבנות מהקוד. המתקין ל-Windows ב[גרסה 0.1.0](https://github.com/HenBeno/AgentTower/releases/tag/v0.1.0) עדיין לא חתום. עד שיופץ מתקין חתום, Windows עשוי לחסום אותו. לפרטים ראו את [מדיניות החתימה](#מדיניות-חתימה).
 
 | מערכת | הורדה |
 | --- | --- |
-| Windows 10/11, ‏64 ביט | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
-| macOS, ‏Apple Silicon ו-Intel | [תצוגה מקדימה v0.1.1-rc.1](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.1-rc.1): ‏`Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` ל-Apple Silicon או `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` ל-Intel. גרסת preview שלא עברה נוטריזציה — Gatekeeper עלול להזהיר בהפעלה הראשונה. |
+| Windows 10/11, ‏64 ביט | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/AgentTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
+| macOS, ‏Apple Silicon ו-Intel | [תצוגה מקדימה v0.1.1-rc.1](https://github.com/HenBeno/AgentTower/releases/tag/v0.1.1-rc.1): ‏`Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` ל-Apple Silicon או `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` ל-Intel. גרסת preview שלא עברה נוטריזציה — Gatekeeper עלול להזהיר בהפעלה הראשונה. |
 
 לבנייה מהקוד צריך Git ו-Node.js בגרסה 22.12 ומעלה:
 
 </div>
 
 ```bash
-git clone https://github.com/HenBeno/ClaudeTower.git
-cd ClaudeTower
+git clone https://github.com/HenBeno/AgentTower.git
+cd AgentTower
 npm ci
 npm test
 npm run dist:win    # Windows: release/installers/Agent-Tower-Setup-<version>-win-x64.exe
