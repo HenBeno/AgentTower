@@ -196,7 +196,7 @@ Agent Tower is released under the [MIT license](LICENSE).
 | Windows 10/11, ‏64 ביט | [Agent-Tower-Setup-0.1.0-win-x64.exe](https://github.com/HenBeno/ClaudeTower/releases/download/v0.1.0/Agent-Tower-Setup-0.1.0-win-x64.exe) |
 | macOS, ‏Apple Silicon ו-Intel | [תצוגה מקדימה v0.1.1-rc.1](https://github.com/HenBeno/ClaudeTower/releases/tag/v0.1.1-rc.1): ‏`Agent-Tower-0.1.1-rc.1-mac-arm64.dmg` ל-Apple Silicon או `Agent-Tower-0.1.1-rc.1-mac-x64.dmg` ל-Intel. גרסת preview שלא עברה נוטריזציה — Gatekeeper עלול להזהיר בהפעלה הראשונה. |
 
-לבנייה מהקוד צריך Git ו-Node.js בגרסה 20 ומעלה:
+לבנייה מהקוד צריך Git ו-Node.js בגרסה 22.12 ומעלה:
 
 </div>
 
