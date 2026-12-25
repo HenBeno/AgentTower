@@ -139,7 +139,7 @@ The card's **Jump to VS Code** needs a small extension in that editor. It is not
 npm run vsix
 ```
 
-Install the `.vsix` from the repository root with **Extensions: Install from VSIX…** in VS Code. The extension reports which window owns the terminal, and the widget uses that to focus it.
+Install the `.vsix` from the `release/` folder (`release/agent-tower-vscode-<version>.vsix`) with **Extensions: Install from VSIX…** in VS Code. The extension reports which window owns the terminal, and the widget uses that to focus it.
 
 ## Troubleshooting
 
@@ -331,7 +331,7 @@ npm run vsix
 
 <div dir="rtl" lang="he">
 
-התקינו את קובץ ה-`.vsix` מתיקיית השורש של המאגר דרך **Extensions: Install from VSIX…** ב-VS Code. התוסף מזהה לאיזה חלון שייך הטרמינל, והווידג'ט מעביר את המיקוד לאותו חלון.
+התקינו את קובץ ה-`.vsix` מתיקיית `release/` (‏`release/agent-tower-vscode-<version>.vsix`) דרך **Extensions: Install from VSIX…** ב-VS Code. התוסף מזהה לאיזה חלון שייך הטרמינל, והווידג'ט מעביר את המיקוד לאותו חלון.
 
 ### פתרון בעיות
 
